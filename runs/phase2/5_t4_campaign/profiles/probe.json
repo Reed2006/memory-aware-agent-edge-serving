@@ -1,0 +1,49 @@
+{
+  "schema": "phase2-cost-profile-v1",
+  "metadata": {
+    "platform_id": "t4-g4dn-xlarge",
+    "model_hash": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5",
+    "kv_precision": "f16",
+    "example_only": false,
+    "probe_records_hash": "d0089fa26a2cec2215ebcf973403ee1cc98cb5c4f813c9d292834408b2dcce94",
+    "prefill_buckets": [
+      "1",
+      "2"
+    ],
+    "wait_records_hash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "sources": [
+      "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/probes/affinity/raw/probes.jsonl",
+      "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/probes/incremental-recompute/raw/probes.jsonl",
+      "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/probes/restore/raw/probes.jsonl",
+      "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/probes/interference/raw/probes.jsonl"
+    ]
+  },
+  "prefill": {
+    "1": {
+      "seconds_per_token": 0.0006838647780670885,
+      "intercept_s": 0
+    },
+    "2": {
+      "seconds_per_token": 0.0008073197998285879,
+      "intercept_s": 0
+    }
+  },
+  "decode": {
+    "seconds_per_token": 0.02015656349206349
+  },
+  "save": {
+    "seconds_per_token": 6.687160325544132e-05,
+    "intercept_s": 0
+  },
+  "restore": {
+    "seconds_per_token": 6.093152870442906e-05,
+    "intercept_s": 0
+  },
+  "waits_s": [],
+  "ewma_alpha": 0.2,
+  "fallback_wait_s": 1,
+  "max_wait_samples": 512,
+  "prefill_min_tokens": 128,
+  "online_prefill": true,
+  "online_io": true
+}

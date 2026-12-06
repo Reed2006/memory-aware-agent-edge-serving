@@ -1,0 +1,1539 @@
+{
+  "schema": "phase2-experiment-manifest-v1",
+  "schema_version": 2,
+  "phase": "eval",
+  "platform_id": "t4-g4dn-xlarge",
+  "workload": {
+    "path": "/home/ec2-user/memory-aware-agent-edge-serving/runs/final/workload_eval.json",
+    "sha256": "f1eabdce66ec4860a70ae47ce8695117276fed5eaf3a454f3d0760d23b3a1cd5"
+  },
+  "cost_profile": {
+    "path": "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/profiles/profile.json",
+    "sha256": "f1d38a7a76e14c60f7276e244172017cd23536deac020e0cddda59109142989f"
+  },
+  "frozen_config": {
+    "path": "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/manifests/frozen.json",
+    "sha256": "79bb8e98acd3849801e7e667955fd4cd10a3733504e81463b252749b1ff7faca"
+  },
+  "short_cutoff": 782.5,
+  "results_dir": "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/eval",
+  "seeds": [
+    1101,
+    1102,
+    1103
+  ],
+  "trials": 2,
+  "num_jobs": 20,
+  "base_url": "http://127.0.0.1:18080",
+  "timeout_s": 3600.0,
+  "request_timeout_s": 300.0,
+  "server_record": "/home/ec2-user/memory-aware-agent-edge-serving/.server.json",
+  "kv_precision": "f16",
+  "policy_order": "left rotation by trial; identical seed/trial schedule per condition",
+  "execution_default": "dry-run; backend must already be configured",
+  "runs": [
+    {
+      "label": "isolated",
+      "policy": "fixed",
+      "config": {
+        "name": "fixed",
+        "concurrency": 1,
+        "slots": 2,
+        "ctx_per_slot": 12288,
+        "jobs_active": 1,
+        "queue_rule": "fifo",
+        "cache_policy": "lru",
+        "affinity": false,
+        "aging_s": 30.0,
+        "ttl_s": 2.0,
+        "lease_max_s": 10.0,
+        "checkpoint": false,
+        "checkpoint_budget_bytes": 4294967296,
+        "checkpoint_margin_s": 0.05,
+        "checkpoint_use_probability": 0.8
+      },
+      "param_hash": "f89a9f09233c45c9fdc5ffdbe23932704a0e32424805494ef9a56a4ed50c0764",
+      "server_requirements": {
+        "P": 2,
+        "ctx_size": 24576,
+        "kv_unified": false,
+        "cache_ram_mib": 0,
+        "cache_idle_slots": false
+      },
+      "server_group": "P2-C24576-RAM0-idle0",
+      "reference_only": true,
+      "evidence": {},
+      "seed": 1101,
+      "trial": 0,
+      "trial_order": 0,
+      "workload": {
+        "path": "/home/ec2-user/memory-aware-agent-edge-serving/runs/final/workload_eval.json",
+        "sha256": "f1eabdce66ec4860a70ae47ce8695117276fed5eaf3a454f3d0760d23b3a1cd5"
+      },
+      "condition": "main",
+      "gap": "lognormal:2:1",
+      "arrival": "scaled:3.5",
+      "results_dir": "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/eval/eval/main/isolated/S1101-T0",
+      "command": [
+        "/home/ec2-user/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/bin/python3.13",
+        "-m",
+        "phase2.bench",
+        "--workload",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/final/workload_eval.json",
+        "--policy-label",
+        "isolated",
+        "--results-dir",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/eval/eval/main/isolated/S1101-T0",
+        "--policies",
+        "fixed",
+        "--seeds",
+        "1101",
+        "--trials",
+        "1",
+        "--trial-start",
+        "0",
+        "--trial-order-start",
+        "0",
+        "--num-jobs",
+        "20",
+        "--gap",
+        "lognormal:2:1",
+        "--arrival",
+        "scaled:3.5",
+        "--base-url",
+        "http://127.0.0.1:18080",
+        "--server-record",
+        "/home/ec2-user/memory-aware-agent-edge-serving/.server.json",
+        "--cost-profile",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/profiles/profile.json",
+        "--platform-id",
+        "t4-g4dn-xlarge",
+        "--kv-precision",
+        "f16",
+        "--timeout-s",
+        "3600.0",
+        "--request-timeout-s",
+        "300.0",
+        "--skip-done",
+        "--policy-overrides",
+        "{\"fixed\":{\"affinity\":false,\"aging_s\":30.0,\"cache_policy\":\"lru\",\"checkpoint\":false,\"checkpoint_budget_bytes\":4294967296,\"checkpoint_margin_s\":0.05,\"checkpoint_use_probability\":0.8,\"concurrency\":1,\"ctx_per_slot\":12288,\"jobs_active\":1,\"lease_max_s\":10.0,\"queue_rule\":\"fifo\",\"slots\":2,\"ttl_s\":2.0}}"
+      ]
+    },
+    {
+      "label": "fifo",
+      "policy": "fifo",
+      "config": {
+        "name": "fifo",
+        "concurrency": 2,
+        "slots": 2,
+        "ctx_per_slot": 12288,
+        "jobs_active": 0,
+        "queue_rule": "fifo",
+        "cache_policy": "lru",
+        "affinity": false,
+        "aging_s": 30.0,
+        "ttl_s": 2.0,
+        "lease_max_s": 10.0,
+        "checkpoint": false,
+        "checkpoint_budget_bytes": 4294967296,
+        "checkpoint_margin_s": 0.05,
+        "checkpoint_use_probability": 0.8
+      },
+      "param_hash": "42eadd78d3bca622a2b6d1faa339dd8f96bb77f7ada6f9eda662f83f1c87d5ff",
+      "server_requirements": {
+        "P": 2,
+        "ctx_size": 24576,
+        "kv_unified": false,
+        "cache_ram_mib": 0,
+        "cache_idle_slots": false
+      },
+      "server_group": "P2-C24576-RAM0-idle0",
+      "reference_only": false,
+      "evidence": {
+        "source_policy_label": "fifo",
+        "param_hash": "42eadd78d3bca622a2b6d1faa339dd8f96bb77f7ada6f9eda662f83f1c87d5ff",
+        "run_ids": [
+          "phase2-fifo-42eadd78d3bc-Web1f94eb47ec-Cf1d38a7a76e1-8cf3daa594de-S101-T0",
+          "phase2-fifo-42eadd78d3bc-Web1f94eb47ec-Cf1d38a7a76e1-8cf3daa594de-S102-T0",
+          "phase2-fifo-42eadd78d3bc-Web1f94eb47ec-Cf1d38a7a76e1-8cf3daa594de-S103-T0"
+        ],
+        "seeds": [
+          101,
+          102,
+          103
+        ],
+        "trials_by_seed": {
+          "101": [
+            0
+          ],
+          "102": [
+            0
+          ],
+          "103": [
+            0
+          ]
+        },
+        "raw_records": [
+          "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/dev/dev/main/fifo/S101-T0/raw/macro_runs.jsonl",
+          "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/dev/dev/main/fifo/S102-T0/raw/macro_runs.jsonl",
+          "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/dev/dev/main/fifo/S103-T0/raw/macro_runs.jsonl"
+        ],
+        "jobs_per_min_mean": 2.633883800630553,
+        "slowdown_short_mean": 2.321619014716043
+      },
+      "seed": 1101,
+      "trial": 0,
+      "trial_order": 1,
+      "workload": {
+        "path": "/home/ec2-user/memory-aware-agent-edge-serving/runs/final/workload_eval.json",
+        "sha256": "f1eabdce66ec4860a70ae47ce8695117276fed5eaf3a454f3d0760d23b3a1cd5"
+      },
+      "condition": "main",
+      "gap": "lognormal:2:1",
+      "arrival": "scaled:3.5",
+      "results_dir": "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/eval/eval/main/fifo/S1101-T0",
+      "command": [
+        "/home/ec2-user/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/bin/python3.13",
+        "-m",
+        "phase2.bench",
+        "--workload",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/final/workload_eval.json",
+        "--policy-label",
+        "fifo",
+        "--results-dir",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/eval/eval/main/fifo/S1101-T0",
+        "--policies",
+        "fifo",
+        "--seeds",
+        "1101",
+        "--trials",
+        "1",
+        "--trial-start",
+        "0",
+        "--trial-order-start",
+        "1",
+        "--num-jobs",
+        "20",
+        "--gap",
+        "lognormal:2:1",
+        "--arrival",
+        "scaled:3.5",
+        "--base-url",
+        "http://127.0.0.1:18080",
+        "--server-record",
+        "/home/ec2-user/memory-aware-agent-edge-serving/.server.json",
+        "--cost-profile",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/profiles/profile.json",
+        "--platform-id",
+        "t4-g4dn-xlarge",
+        "--kv-precision",
+        "f16",
+        "--timeout-s",
+        "3600.0",
+        "--request-timeout-s",
+        "300.0",
+        "--skip-done",
+        "--policy-overrides",
+        "{\"fifo\":{\"affinity\":false,\"aging_s\":30.0,\"cache_policy\":\"lru\",\"checkpoint\":false,\"checkpoint_budget_bytes\":4294967296,\"checkpoint_margin_s\":0.05,\"checkpoint_use_probability\":0.8,\"concurrency\":2,\"ctx_per_slot\":12288,\"jobs_active\":0,\"lease_max_s\":10.0,\"queue_rule\":\"fifo\",\"slots\":2,\"ttl_s\":2.0}}"
+      ]
+    },
+    {
+      "label": "cache",
+      "policy": "cache",
+      "config": {
+        "name": "cache",
+        "concurrency": 2,
+        "slots": 2,
+        "ctx_per_slot": 12288,
+        "jobs_active": 0,
+        "queue_rule": "fifo",
+        "cache_policy": "cost",
+        "affinity": true,
+        "aging_s": 4.0,
+        "ttl_s": 2.0,
+        "lease_max_s": 60.0,
+        "checkpoint": false,
+        "checkpoint_budget_bytes": 4294967296,
+        "checkpoint_margin_s": 0.05,
+        "checkpoint_use_probability": 0.8
+      },
+      "param_hash": "6ffbee523ff991728e430758a35104a622abbb224043acecb3976cfe43d4cb75",
+      "server_requirements": {
+        "P": 2,
+        "ctx_size": 24576,
+        "kv_unified": false,
+        "cache_ram_mib": 0,
+        "cache_idle_slots": false
+      },
+      "server_group": "P2-C24576-RAM0-idle0",
+      "reference_only": false,
+      "evidence": {
+        "source_policy_label": "cache-a4",
+        "param_hash": "6ffbee523ff991728e430758a35104a622abbb224043acecb3976cfe43d4cb75",
+        "run_ids": [
+          "phase2-cache-6ffbee523ff9-Web1f94eb47ec-Cf1d38a7a76e1-8cf3daa594de-S101-T0",
+          "phase2-cache-6ffbee523ff9-Web1f94eb47ec-Cf1d38a7a76e1-8cf3daa594de-S102-T0",
+          "phase2-cache-6ffbee523ff9-Web1f94eb47ec-Cf1d38a7a76e1-8cf3daa594de-S103-T0"
+        ],
+        "seeds": [
+          101,
+          102,
+          103
+        ],
+        "trials_by_seed": {
+          "101": [
+            0
+          ],
+          "102": [
+            0
+          ],
+          "103": [
+            0
+          ]
+        },
+        "raw_records": [
+          "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/dev/dev/main/cache-a4/S101-T0/raw/macro_runs.jsonl",
+          "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/dev/dev/main/cache-a4/S102-T0/raw/macro_runs.jsonl",
+          "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/dev/dev/main/cache-a4/S103-T0/raw/macro_runs.jsonl"
+        ],
+        "jobs_per_min_mean": 2.7857785595168596,
+        "slowdown_short_mean": 2.1906089921209944
+      },
+      "seed": 1101,
+      "trial": 0,
+      "trial_order": 2,
+      "workload": {
+        "path": "/home/ec2-user/memory-aware-agent-edge-serving/runs/final/workload_eval.json",
+        "sha256": "f1eabdce66ec4860a70ae47ce8695117276fed5eaf3a454f3d0760d23b3a1cd5"
+      },
+      "condition": "main",
+      "gap": "lognormal:2:1",
+      "arrival": "scaled:3.5",
+      "results_dir": "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/eval/eval/main/cache/S1101-T0",
+      "command": [
+        "/home/ec2-user/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/bin/python3.13",
+        "-m",
+        "phase2.bench",
+        "--workload",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/final/workload_eval.json",
+        "--policy-label",
+        "cache",
+        "--results-dir",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/eval/eval/main/cache/S1101-T0",
+        "--policies",
+        "cache",
+        "--seeds",
+        "1101",
+        "--trials",
+        "1",
+        "--trial-start",
+        "0",
+        "--trial-order-start",
+        "2",
+        "--num-jobs",
+        "20",
+        "--gap",
+        "lognormal:2:1",
+        "--arrival",
+        "scaled:3.5",
+        "--base-url",
+        "http://127.0.0.1:18080",
+        "--server-record",
+        "/home/ec2-user/memory-aware-agent-edge-serving/.server.json",
+        "--cost-profile",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/profiles/profile.json",
+        "--platform-id",
+        "t4-g4dn-xlarge",
+        "--kv-precision",
+        "f16",
+        "--timeout-s",
+        "3600.0",
+        "--request-timeout-s",
+        "300.0",
+        "--skip-done",
+        "--policy-overrides",
+        "{\"cache\":{\"affinity\":true,\"aging_s\":4.0,\"cache_policy\":\"cost\",\"checkpoint\":false,\"checkpoint_budget_bytes\":4294967296,\"checkpoint_margin_s\":0.05,\"checkpoint_use_probability\":0.8,\"concurrency\":2,\"ctx_per_slot\":12288,\"jobs_active\":0,\"lease_max_s\":60.0,\"queue_rule\":\"fifo\",\"slots\":2,\"ttl_s\":2.0}}"
+      ]
+    },
+    {
+      "label": "cache",
+      "policy": "cache",
+      "config": {
+        "name": "cache",
+        "concurrency": 2,
+        "slots": 2,
+        "ctx_per_slot": 12288,
+        "jobs_active": 0,
+        "queue_rule": "fifo",
+        "cache_policy": "cost",
+        "affinity": true,
+        "aging_s": 4.0,
+        "ttl_s": 2.0,
+        "lease_max_s": 60.0,
+        "checkpoint": false,
+        "checkpoint_budget_bytes": 4294967296,
+        "checkpoint_margin_s": 0.05,
+        "checkpoint_use_probability": 0.8
+      },
+      "param_hash": "6ffbee523ff991728e430758a35104a622abbb224043acecb3976cfe43d4cb75",
+      "server_requirements": {
+        "P": 2,
+        "ctx_size": 24576,
+        "kv_unified": false,
+        "cache_ram_mib": 0,
+        "cache_idle_slots": false
+      },
+      "server_group": "P2-C24576-RAM0-idle0",
+      "reference_only": false,
+      "evidence": {
+        "source_policy_label": "cache-a4",
+        "param_hash": "6ffbee523ff991728e430758a35104a622abbb224043acecb3976cfe43d4cb75",
+        "run_ids": [
+          "phase2-cache-6ffbee523ff9-Web1f94eb47ec-Cf1d38a7a76e1-8cf3daa594de-S101-T0",
+          "phase2-cache-6ffbee523ff9-Web1f94eb47ec-Cf1d38a7a76e1-8cf3daa594de-S102-T0",
+          "phase2-cache-6ffbee523ff9-Web1f94eb47ec-Cf1d38a7a76e1-8cf3daa594de-S103-T0"
+        ],
+        "seeds": [
+          101,
+          102,
+          103
+        ],
+        "trials_by_seed": {
+          "101": [
+            0
+          ],
+          "102": [
+            0
+          ],
+          "103": [
+            0
+          ]
+        },
+        "raw_records": [
+          "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/dev/dev/main/cache-a4/S101-T0/raw/macro_runs.jsonl",
+          "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/dev/dev/main/cache-a4/S102-T0/raw/macro_runs.jsonl",
+          "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/dev/dev/main/cache-a4/S103-T0/raw/macro_runs.jsonl"
+        ],
+        "jobs_per_min_mean": 2.7857785595168596,
+        "slowdown_short_mean": 2.1906089921209944
+      },
+      "seed": 1101,
+      "trial": 1,
+      "trial_order": 0,
+      "workload": {
+        "path": "/home/ec2-user/memory-aware-agent-edge-serving/runs/final/workload_eval.json",
+        "sha256": "f1eabdce66ec4860a70ae47ce8695117276fed5eaf3a454f3d0760d23b3a1cd5"
+      },
+      "condition": "main",
+      "gap": "lognormal:2:1",
+      "arrival": "scaled:3.5",
+      "results_dir": "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/eval/eval/main/cache/S1101-T1",
+      "command": [
+        "/home/ec2-user/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/bin/python3.13",
+        "-m",
+        "phase2.bench",
+        "--workload",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/final/workload_eval.json",
+        "--policy-label",
+        "cache",
+        "--results-dir",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/eval/eval/main/cache/S1101-T1",
+        "--policies",
+        "cache",
+        "--seeds",
+        "1101",
+        "--trials",
+        "1",
+        "--trial-start",
+        "1",
+        "--trial-order-start",
+        "0",
+        "--num-jobs",
+        "20",
+        "--gap",
+        "lognormal:2:1",
+        "--arrival",
+        "scaled:3.5",
+        "--base-url",
+        "http://127.0.0.1:18080",
+        "--server-record",
+        "/home/ec2-user/memory-aware-agent-edge-serving/.server.json",
+        "--cost-profile",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/profiles/profile.json",
+        "--platform-id",
+        "t4-g4dn-xlarge",
+        "--kv-precision",
+        "f16",
+        "--timeout-s",
+        "3600.0",
+        "--request-timeout-s",
+        "300.0",
+        "--skip-done",
+        "--policy-overrides",
+        "{\"cache\":{\"affinity\":true,\"aging_s\":4.0,\"cache_policy\":\"cost\",\"checkpoint\":false,\"checkpoint_budget_bytes\":4294967296,\"checkpoint_margin_s\":0.05,\"checkpoint_use_probability\":0.8,\"concurrency\":2,\"ctx_per_slot\":12288,\"jobs_active\":0,\"lease_max_s\":60.0,\"queue_rule\":\"fifo\",\"slots\":2,\"ttl_s\":2.0}}"
+      ]
+    },
+    {
+      "label": "fifo",
+      "policy": "fifo",
+      "config": {
+        "name": "fifo",
+        "concurrency": 2,
+        "slots": 2,
+        "ctx_per_slot": 12288,
+        "jobs_active": 0,
+        "queue_rule": "fifo",
+        "cache_policy": "lru",
+        "affinity": false,
+        "aging_s": 30.0,
+        "ttl_s": 2.0,
+        "lease_max_s": 10.0,
+        "checkpoint": false,
+        "checkpoint_budget_bytes": 4294967296,
+        "checkpoint_margin_s": 0.05,
+        "checkpoint_use_probability": 0.8
+      },
+      "param_hash": "42eadd78d3bca622a2b6d1faa339dd8f96bb77f7ada6f9eda662f83f1c87d5ff",
+      "server_requirements": {
+        "P": 2,
+        "ctx_size": 24576,
+        "kv_unified": false,
+        "cache_ram_mib": 0,
+        "cache_idle_slots": false
+      },
+      "server_group": "P2-C24576-RAM0-idle0",
+      "reference_only": false,
+      "evidence": {
+        "source_policy_label": "fifo",
+        "param_hash": "42eadd78d3bca622a2b6d1faa339dd8f96bb77f7ada6f9eda662f83f1c87d5ff",
+        "run_ids": [
+          "phase2-fifo-42eadd78d3bc-Web1f94eb47ec-Cf1d38a7a76e1-8cf3daa594de-S101-T0",
+          "phase2-fifo-42eadd78d3bc-Web1f94eb47ec-Cf1d38a7a76e1-8cf3daa594de-S102-T0",
+          "phase2-fifo-42eadd78d3bc-Web1f94eb47ec-Cf1d38a7a76e1-8cf3daa594de-S103-T0"
+        ],
+        "seeds": [
+          101,
+          102,
+          103
+        ],
+        "trials_by_seed": {
+          "101": [
+            0
+          ],
+          "102": [
+            0
+          ],
+          "103": [
+            0
+          ]
+        },
+        "raw_records": [
+          "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/dev/dev/main/fifo/S101-T0/raw/macro_runs.jsonl",
+          "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/dev/dev/main/fifo/S102-T0/raw/macro_runs.jsonl",
+          "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/dev/dev/main/fifo/S103-T0/raw/macro_runs.jsonl"
+        ],
+        "jobs_per_min_mean": 2.633883800630553,
+        "slowdown_short_mean": 2.321619014716043
+      },
+      "seed": 1101,
+      "trial": 1,
+      "trial_order": 1,
+      "workload": {
+        "path": "/home/ec2-user/memory-aware-agent-edge-serving/runs/final/workload_eval.json",
+        "sha256": "f1eabdce66ec4860a70ae47ce8695117276fed5eaf3a454f3d0760d23b3a1cd5"
+      },
+      "condition": "main",
+      "gap": "lognormal:2:1",
+      "arrival": "scaled:3.5",
+      "results_dir": "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/eval/eval/main/fifo/S1101-T1",
+      "command": [
+        "/home/ec2-user/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/bin/python3.13",
+        "-m",
+        "phase2.bench",
+        "--workload",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/final/workload_eval.json",
+        "--policy-label",
+        "fifo",
+        "--results-dir",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/eval/eval/main/fifo/S1101-T1",
+        "--policies",
+        "fifo",
+        "--seeds",
+        "1101",
+        "--trials",
+        "1",
+        "--trial-start",
+        "1",
+        "--trial-order-start",
+        "1",
+        "--num-jobs",
+        "20",
+        "--gap",
+        "lognormal:2:1",
+        "--arrival",
+        "scaled:3.5",
+        "--base-url",
+        "http://127.0.0.1:18080",
+        "--server-record",
+        "/home/ec2-user/memory-aware-agent-edge-serving/.server.json",
+        "--cost-profile",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/profiles/profile.json",
+        "--platform-id",
+        "t4-g4dn-xlarge",
+        "--kv-precision",
+        "f16",
+        "--timeout-s",
+        "3600.0",
+        "--request-timeout-s",
+        "300.0",
+        "--skip-done",
+        "--policy-overrides",
+        "{\"fifo\":{\"affinity\":false,\"aging_s\":30.0,\"cache_policy\":\"lru\",\"checkpoint\":false,\"checkpoint_budget_bytes\":4294967296,\"checkpoint_margin_s\":0.05,\"checkpoint_use_probability\":0.8,\"concurrency\":2,\"ctx_per_slot\":12288,\"jobs_active\":0,\"lease_max_s\":10.0,\"queue_rule\":\"fifo\",\"slots\":2,\"ttl_s\":2.0}}"
+      ]
+    },
+    {
+      "label": "cache",
+      "policy": "cache",
+      "config": {
+        "name": "cache",
+        "concurrency": 2,
+        "slots": 2,
+        "ctx_per_slot": 12288,
+        "jobs_active": 0,
+        "queue_rule": "fifo",
+        "cache_policy": "cost",
+        "affinity": true,
+        "aging_s": 4.0,
+        "ttl_s": 2.0,
+        "lease_max_s": 60.0,
+        "checkpoint": false,
+        "checkpoint_budget_bytes": 4294967296,
+        "checkpoint_margin_s": 0.05,
+        "checkpoint_use_probability": 0.8
+      },
+      "param_hash": "6ffbee523ff991728e430758a35104a622abbb224043acecb3976cfe43d4cb75",
+      "server_requirements": {
+        "P": 2,
+        "ctx_size": 24576,
+        "kv_unified": false,
+        "cache_ram_mib": 0,
+        "cache_idle_slots": false
+      },
+      "server_group": "P2-C24576-RAM0-idle0",
+      "reference_only": false,
+      "evidence": {
+        "source_policy_label": "cache-a4",
+        "param_hash": "6ffbee523ff991728e430758a35104a622abbb224043acecb3976cfe43d4cb75",
+        "run_ids": [
+          "phase2-cache-6ffbee523ff9-Web1f94eb47ec-Cf1d38a7a76e1-8cf3daa594de-S101-T0",
+          "phase2-cache-6ffbee523ff9-Web1f94eb47ec-Cf1d38a7a76e1-8cf3daa594de-S102-T0",
+          "phase2-cache-6ffbee523ff9-Web1f94eb47ec-Cf1d38a7a76e1-8cf3daa594de-S103-T0"
+        ],
+        "seeds": [
+          101,
+          102,
+          103
+        ],
+        "trials_by_seed": {
+          "101": [
+            0
+          ],
+          "102": [
+            0
+          ],
+          "103": [
+            0
+          ]
+        },
+        "raw_records": [
+          "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/dev/dev/main/cache-a4/S101-T0/raw/macro_runs.jsonl",
+          "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/dev/dev/main/cache-a4/S102-T0/raw/macro_runs.jsonl",
+          "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/dev/dev/main/cache-a4/S103-T0/raw/macro_runs.jsonl"
+        ],
+        "jobs_per_min_mean": 2.7857785595168596,
+        "slowdown_short_mean": 2.1906089921209944
+      },
+      "seed": 1102,
+      "trial": 0,
+      "trial_order": 0,
+      "workload": {
+        "path": "/home/ec2-user/memory-aware-agent-edge-serving/runs/final/workload_eval.json",
+        "sha256": "f1eabdce66ec4860a70ae47ce8695117276fed5eaf3a454f3d0760d23b3a1cd5"
+      },
+      "condition": "main",
+      "gap": "lognormal:2:1",
+      "arrival": "scaled:3.5",
+      "results_dir": "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/eval/eval/main/cache/S1102-T0",
+      "command": [
+        "/home/ec2-user/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/bin/python3.13",
+        "-m",
+        "phase2.bench",
+        "--workload",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/final/workload_eval.json",
+        "--policy-label",
+        "cache",
+        "--results-dir",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/eval/eval/main/cache/S1102-T0",
+        "--policies",
+        "cache",
+        "--seeds",
+        "1102",
+        "--trials",
+        "1",
+        "--trial-start",
+        "0",
+        "--trial-order-start",
+        "0",
+        "--num-jobs",
+        "20",
+        "--gap",
+        "lognormal:2:1",
+        "--arrival",
+        "scaled:3.5",
+        "--base-url",
+        "http://127.0.0.1:18080",
+        "--server-record",
+        "/home/ec2-user/memory-aware-agent-edge-serving/.server.json",
+        "--cost-profile",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/profiles/profile.json",
+        "--platform-id",
+        "t4-g4dn-xlarge",
+        "--kv-precision",
+        "f16",
+        "--timeout-s",
+        "3600.0",
+        "--request-timeout-s",
+        "300.0",
+        "--skip-done",
+        "--policy-overrides",
+        "{\"cache\":{\"affinity\":true,\"aging_s\":4.0,\"cache_policy\":\"cost\",\"checkpoint\":false,\"checkpoint_budget_bytes\":4294967296,\"checkpoint_margin_s\":0.05,\"checkpoint_use_probability\":0.8,\"concurrency\":2,\"ctx_per_slot\":12288,\"jobs_active\":0,\"lease_max_s\":60.0,\"queue_rule\":\"fifo\",\"slots\":2,\"ttl_s\":2.0}}"
+      ]
+    },
+    {
+      "label": "fifo",
+      "policy": "fifo",
+      "config": {
+        "name": "fifo",
+        "concurrency": 2,
+        "slots": 2,
+        "ctx_per_slot": 12288,
+        "jobs_active": 0,
+        "queue_rule": "fifo",
+        "cache_policy": "lru",
+        "affinity": false,
+        "aging_s": 30.0,
+        "ttl_s": 2.0,
+        "lease_max_s": 10.0,
+        "checkpoint": false,
+        "checkpoint_budget_bytes": 4294967296,
+        "checkpoint_margin_s": 0.05,
+        "checkpoint_use_probability": 0.8
+      },
+      "param_hash": "42eadd78d3bca622a2b6d1faa339dd8f96bb77f7ada6f9eda662f83f1c87d5ff",
+      "server_requirements": {
+        "P": 2,
+        "ctx_size": 24576,
+        "kv_unified": false,
+        "cache_ram_mib": 0,
+        "cache_idle_slots": false
+      },
+      "server_group": "P2-C24576-RAM0-idle0",
+      "reference_only": false,
+      "evidence": {
+        "source_policy_label": "fifo",
+        "param_hash": "42eadd78d3bca622a2b6d1faa339dd8f96bb77f7ada6f9eda662f83f1c87d5ff",
+        "run_ids": [
+          "phase2-fifo-42eadd78d3bc-Web1f94eb47ec-Cf1d38a7a76e1-8cf3daa594de-S101-T0",
+          "phase2-fifo-42eadd78d3bc-Web1f94eb47ec-Cf1d38a7a76e1-8cf3daa594de-S102-T0",
+          "phase2-fifo-42eadd78d3bc-Web1f94eb47ec-Cf1d38a7a76e1-8cf3daa594de-S103-T0"
+        ],
+        "seeds": [
+          101,
+          102,
+          103
+        ],
+        "trials_by_seed": {
+          "101": [
+            0
+          ],
+          "102": [
+            0
+          ],
+          "103": [
+            0
+          ]
+        },
+        "raw_records": [
+          "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/dev/dev/main/fifo/S101-T0/raw/macro_runs.jsonl",
+          "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/dev/dev/main/fifo/S102-T0/raw/macro_runs.jsonl",
+          "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/dev/dev/main/fifo/S103-T0/raw/macro_runs.jsonl"
+        ],
+        "jobs_per_min_mean": 2.633883800630553,
+        "slowdown_short_mean": 2.321619014716043
+      },
+      "seed": 1102,
+      "trial": 0,
+      "trial_order": 1,
+      "workload": {
+        "path": "/home/ec2-user/memory-aware-agent-edge-serving/runs/final/workload_eval.json",
+        "sha256": "f1eabdce66ec4860a70ae47ce8695117276fed5eaf3a454f3d0760d23b3a1cd5"
+      },
+      "condition": "main",
+      "gap": "lognormal:2:1",
+      "arrival": "scaled:3.5",
+      "results_dir": "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/eval/eval/main/fifo/S1102-T0",
+      "command": [
+        "/home/ec2-user/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/bin/python3.13",
+        "-m",
+        "phase2.bench",
+        "--workload",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/final/workload_eval.json",
+        "--policy-label",
+        "fifo",
+        "--results-dir",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/eval/eval/main/fifo/S1102-T0",
+        "--policies",
+        "fifo",
+        "--seeds",
+        "1102",
+        "--trials",
+        "1",
+        "--trial-start",
+        "0",
+        "--trial-order-start",
+        "1",
+        "--num-jobs",
+        "20",
+        "--gap",
+        "lognormal:2:1",
+        "--arrival",
+        "scaled:3.5",
+        "--base-url",
+        "http://127.0.0.1:18080",
+        "--server-record",
+        "/home/ec2-user/memory-aware-agent-edge-serving/.server.json",
+        "--cost-profile",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/profiles/profile.json",
+        "--platform-id",
+        "t4-g4dn-xlarge",
+        "--kv-precision",
+        "f16",
+        "--timeout-s",
+        "3600.0",
+        "--request-timeout-s",
+        "300.0",
+        "--skip-done",
+        "--policy-overrides",
+        "{\"fifo\":{\"affinity\":false,\"aging_s\":30.0,\"cache_policy\":\"lru\",\"checkpoint\":false,\"checkpoint_budget_bytes\":4294967296,\"checkpoint_margin_s\":0.05,\"checkpoint_use_probability\":0.8,\"concurrency\":2,\"ctx_per_slot\":12288,\"jobs_active\":0,\"lease_max_s\":10.0,\"queue_rule\":\"fifo\",\"slots\":2,\"ttl_s\":2.0}}"
+      ]
+    },
+    {
+      "label": "fifo",
+      "policy": "fifo",
+      "config": {
+        "name": "fifo",
+        "concurrency": 2,
+        "slots": 2,
+        "ctx_per_slot": 12288,
+        "jobs_active": 0,
+        "queue_rule": "fifo",
+        "cache_policy": "lru",
+        "affinity": false,
+        "aging_s": 30.0,
+        "ttl_s": 2.0,
+        "lease_max_s": 10.0,
+        "checkpoint": false,
+        "checkpoint_budget_bytes": 4294967296,
+        "checkpoint_margin_s": 0.05,
+        "checkpoint_use_probability": 0.8
+      },
+      "param_hash": "42eadd78d3bca622a2b6d1faa339dd8f96bb77f7ada6f9eda662f83f1c87d5ff",
+      "server_requirements": {
+        "P": 2,
+        "ctx_size": 24576,
+        "kv_unified": false,
+        "cache_ram_mib": 0,
+        "cache_idle_slots": false
+      },
+      "server_group": "P2-C24576-RAM0-idle0",
+      "reference_only": false,
+      "evidence": {
+        "source_policy_label": "fifo",
+        "param_hash": "42eadd78d3bca622a2b6d1faa339dd8f96bb77f7ada6f9eda662f83f1c87d5ff",
+        "run_ids": [
+          "phase2-fifo-42eadd78d3bc-Web1f94eb47ec-Cf1d38a7a76e1-8cf3daa594de-S101-T0",
+          "phase2-fifo-42eadd78d3bc-Web1f94eb47ec-Cf1d38a7a76e1-8cf3daa594de-S102-T0",
+          "phase2-fifo-42eadd78d3bc-Web1f94eb47ec-Cf1d38a7a76e1-8cf3daa594de-S103-T0"
+        ],
+        "seeds": [
+          101,
+          102,
+          103
+        ],
+        "trials_by_seed": {
+          "101": [
+            0
+          ],
+          "102": [
+            0
+          ],
+          "103": [
+            0
+          ]
+        },
+        "raw_records": [
+          "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/dev/dev/main/fifo/S101-T0/raw/macro_runs.jsonl",
+          "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/dev/dev/main/fifo/S102-T0/raw/macro_runs.jsonl",
+          "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/dev/dev/main/fifo/S103-T0/raw/macro_runs.jsonl"
+        ],
+        "jobs_per_min_mean": 2.633883800630553,
+        "slowdown_short_mean": 2.321619014716043
+      },
+      "seed": 1102,
+      "trial": 1,
+      "trial_order": 0,
+      "workload": {
+        "path": "/home/ec2-user/memory-aware-agent-edge-serving/runs/final/workload_eval.json",
+        "sha256": "f1eabdce66ec4860a70ae47ce8695117276fed5eaf3a454f3d0760d23b3a1cd5"
+      },
+      "condition": "main",
+      "gap": "lognormal:2:1",
+      "arrival": "scaled:3.5",
+      "results_dir": "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/eval/eval/main/fifo/S1102-T1",
+      "command": [
+        "/home/ec2-user/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/bin/python3.13",
+        "-m",
+        "phase2.bench",
+        "--workload",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/final/workload_eval.json",
+        "--policy-label",
+        "fifo",
+        "--results-dir",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/eval/eval/main/fifo/S1102-T1",
+        "--policies",
+        "fifo",
+        "--seeds",
+        "1102",
+        "--trials",
+        "1",
+        "--trial-start",
+        "1",
+        "--trial-order-start",
+        "0",
+        "--num-jobs",
+        "20",
+        "--gap",
+        "lognormal:2:1",
+        "--arrival",
+        "scaled:3.5",
+        "--base-url",
+        "http://127.0.0.1:18080",
+        "--server-record",
+        "/home/ec2-user/memory-aware-agent-edge-serving/.server.json",
+        "--cost-profile",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/profiles/profile.json",
+        "--platform-id",
+        "t4-g4dn-xlarge",
+        "--kv-precision",
+        "f16",
+        "--timeout-s",
+        "3600.0",
+        "--request-timeout-s",
+        "300.0",
+        "--skip-done",
+        "--policy-overrides",
+        "{\"fifo\":{\"affinity\":false,\"aging_s\":30.0,\"cache_policy\":\"lru\",\"checkpoint\":false,\"checkpoint_budget_bytes\":4294967296,\"checkpoint_margin_s\":0.05,\"checkpoint_use_probability\":0.8,\"concurrency\":2,\"ctx_per_slot\":12288,\"jobs_active\":0,\"lease_max_s\":10.0,\"queue_rule\":\"fifo\",\"slots\":2,\"ttl_s\":2.0}}"
+      ]
+    },
+    {
+      "label": "cache",
+      "policy": "cache",
+      "config": {
+        "name": "cache",
+        "concurrency": 2,
+        "slots": 2,
+        "ctx_per_slot": 12288,
+        "jobs_active": 0,
+        "queue_rule": "fifo",
+        "cache_policy": "cost",
+        "affinity": true,
+        "aging_s": 4.0,
+        "ttl_s": 2.0,
+        "lease_max_s": 60.0,
+        "checkpoint": false,
+        "checkpoint_budget_bytes": 4294967296,
+        "checkpoint_margin_s": 0.05,
+        "checkpoint_use_probability": 0.8
+      },
+      "param_hash": "6ffbee523ff991728e430758a35104a622abbb224043acecb3976cfe43d4cb75",
+      "server_requirements": {
+        "P": 2,
+        "ctx_size": 24576,
+        "kv_unified": false,
+        "cache_ram_mib": 0,
+        "cache_idle_slots": false
+      },
+      "server_group": "P2-C24576-RAM0-idle0",
+      "reference_only": false,
+      "evidence": {
+        "source_policy_label": "cache-a4",
+        "param_hash": "6ffbee523ff991728e430758a35104a622abbb224043acecb3976cfe43d4cb75",
+        "run_ids": [
+          "phase2-cache-6ffbee523ff9-Web1f94eb47ec-Cf1d38a7a76e1-8cf3daa594de-S101-T0",
+          "phase2-cache-6ffbee523ff9-Web1f94eb47ec-Cf1d38a7a76e1-8cf3daa594de-S102-T0",
+          "phase2-cache-6ffbee523ff9-Web1f94eb47ec-Cf1d38a7a76e1-8cf3daa594de-S103-T0"
+        ],
+        "seeds": [
+          101,
+          102,
+          103
+        ],
+        "trials_by_seed": {
+          "101": [
+            0
+          ],
+          "102": [
+            0
+          ],
+          "103": [
+            0
+          ]
+        },
+        "raw_records": [
+          "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/dev/dev/main/cache-a4/S101-T0/raw/macro_runs.jsonl",
+          "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/dev/dev/main/cache-a4/S102-T0/raw/macro_runs.jsonl",
+          "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/dev/dev/main/cache-a4/S103-T0/raw/macro_runs.jsonl"
+        ],
+        "jobs_per_min_mean": 2.7857785595168596,
+        "slowdown_short_mean": 2.1906089921209944
+      },
+      "seed": 1102,
+      "trial": 1,
+      "trial_order": 1,
+      "workload": {
+        "path": "/home/ec2-user/memory-aware-agent-edge-serving/runs/final/workload_eval.json",
+        "sha256": "f1eabdce66ec4860a70ae47ce8695117276fed5eaf3a454f3d0760d23b3a1cd5"
+      },
+      "condition": "main",
+      "gap": "lognormal:2:1",
+      "arrival": "scaled:3.5",
+      "results_dir": "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/eval/eval/main/cache/S1102-T1",
+      "command": [
+        "/home/ec2-user/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/bin/python3.13",
+        "-m",
+        "phase2.bench",
+        "--workload",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/final/workload_eval.json",
+        "--policy-label",
+        "cache",
+        "--results-dir",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/eval/eval/main/cache/S1102-T1",
+        "--policies",
+        "cache",
+        "--seeds",
+        "1102",
+        "--trials",
+        "1",
+        "--trial-start",
+        "1",
+        "--trial-order-start",
+        "1",
+        "--num-jobs",
+        "20",
+        "--gap",
+        "lognormal:2:1",
+        "--arrival",
+        "scaled:3.5",
+        "--base-url",
+        "http://127.0.0.1:18080",
+        "--server-record",
+        "/home/ec2-user/memory-aware-agent-edge-serving/.server.json",
+        "--cost-profile",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/profiles/profile.json",
+        "--platform-id",
+        "t4-g4dn-xlarge",
+        "--kv-precision",
+        "f16",
+        "--timeout-s",
+        "3600.0",
+        "--request-timeout-s",
+        "300.0",
+        "--skip-done",
+        "--policy-overrides",
+        "{\"cache\":{\"affinity\":true,\"aging_s\":4.0,\"cache_policy\":\"cost\",\"checkpoint\":false,\"checkpoint_budget_bytes\":4294967296,\"checkpoint_margin_s\":0.05,\"checkpoint_use_probability\":0.8,\"concurrency\":2,\"ctx_per_slot\":12288,\"jobs_active\":0,\"lease_max_s\":60.0,\"queue_rule\":\"fifo\",\"slots\":2,\"ttl_s\":2.0}}"
+      ]
+    },
+    {
+      "label": "fifo",
+      "policy": "fifo",
+      "config": {
+        "name": "fifo",
+        "concurrency": 2,
+        "slots": 2,
+        "ctx_per_slot": 12288,
+        "jobs_active": 0,
+        "queue_rule": "fifo",
+        "cache_policy": "lru",
+        "affinity": false,
+        "aging_s": 30.0,
+        "ttl_s": 2.0,
+        "lease_max_s": 10.0,
+        "checkpoint": false,
+        "checkpoint_budget_bytes": 4294967296,
+        "checkpoint_margin_s": 0.05,
+        "checkpoint_use_probability": 0.8
+      },
+      "param_hash": "42eadd78d3bca622a2b6d1faa339dd8f96bb77f7ada6f9eda662f83f1c87d5ff",
+      "server_requirements": {
+        "P": 2,
+        "ctx_size": 24576,
+        "kv_unified": false,
+        "cache_ram_mib": 0,
+        "cache_idle_slots": false
+      },
+      "server_group": "P2-C24576-RAM0-idle0",
+      "reference_only": false,
+      "evidence": {
+        "source_policy_label": "fifo",
+        "param_hash": "42eadd78d3bca622a2b6d1faa339dd8f96bb77f7ada6f9eda662f83f1c87d5ff",
+        "run_ids": [
+          "phase2-fifo-42eadd78d3bc-Web1f94eb47ec-Cf1d38a7a76e1-8cf3daa594de-S101-T0",
+          "phase2-fifo-42eadd78d3bc-Web1f94eb47ec-Cf1d38a7a76e1-8cf3daa594de-S102-T0",
+          "phase2-fifo-42eadd78d3bc-Web1f94eb47ec-Cf1d38a7a76e1-8cf3daa594de-S103-T0"
+        ],
+        "seeds": [
+          101,
+          102,
+          103
+        ],
+        "trials_by_seed": {
+          "101": [
+            0
+          ],
+          "102": [
+            0
+          ],
+          "103": [
+            0
+          ]
+        },
+        "raw_records": [
+          "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/dev/dev/main/fifo/S101-T0/raw/macro_runs.jsonl",
+          "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/dev/dev/main/fifo/S102-T0/raw/macro_runs.jsonl",
+          "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/dev/dev/main/fifo/S103-T0/raw/macro_runs.jsonl"
+        ],
+        "jobs_per_min_mean": 2.633883800630553,
+        "slowdown_short_mean": 2.321619014716043
+      },
+      "seed": 1103,
+      "trial": 0,
+      "trial_order": 0,
+      "workload": {
+        "path": "/home/ec2-user/memory-aware-agent-edge-serving/runs/final/workload_eval.json",
+        "sha256": "f1eabdce66ec4860a70ae47ce8695117276fed5eaf3a454f3d0760d23b3a1cd5"
+      },
+      "condition": "main",
+      "gap": "lognormal:2:1",
+      "arrival": "scaled:3.5",
+      "results_dir": "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/eval/eval/main/fifo/S1103-T0",
+      "command": [
+        "/home/ec2-user/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/bin/python3.13",
+        "-m",
+        "phase2.bench",
+        "--workload",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/final/workload_eval.json",
+        "--policy-label",
+        "fifo",
+        "--results-dir",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/eval/eval/main/fifo/S1103-T0",
+        "--policies",
+        "fifo",
+        "--seeds",
+        "1103",
+        "--trials",
+        "1",
+        "--trial-start",
+        "0",
+        "--trial-order-start",
+        "0",
+        "--num-jobs",
+        "20",
+        "--gap",
+        "lognormal:2:1",
+        "--arrival",
+        "scaled:3.5",
+        "--base-url",
+        "http://127.0.0.1:18080",
+        "--server-record",
+        "/home/ec2-user/memory-aware-agent-edge-serving/.server.json",
+        "--cost-profile",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/profiles/profile.json",
+        "--platform-id",
+        "t4-g4dn-xlarge",
+        "--kv-precision",
+        "f16",
+        "--timeout-s",
+        "3600.0",
+        "--request-timeout-s",
+        "300.0",
+        "--skip-done",
+        "--policy-overrides",
+        "{\"fifo\":{\"affinity\":false,\"aging_s\":30.0,\"cache_policy\":\"lru\",\"checkpoint\":false,\"checkpoint_budget_bytes\":4294967296,\"checkpoint_margin_s\":0.05,\"checkpoint_use_probability\":0.8,\"concurrency\":2,\"ctx_per_slot\":12288,\"jobs_active\":0,\"lease_max_s\":10.0,\"queue_rule\":\"fifo\",\"slots\":2,\"ttl_s\":2.0}}"
+      ]
+    },
+    {
+      "label": "cache",
+      "policy": "cache",
+      "config": {
+        "name": "cache",
+        "concurrency": 2,
+        "slots": 2,
+        "ctx_per_slot": 12288,
+        "jobs_active": 0,
+        "queue_rule": "fifo",
+        "cache_policy": "cost",
+        "affinity": true,
+        "aging_s": 4.0,
+        "ttl_s": 2.0,
+        "lease_max_s": 60.0,
+        "checkpoint": false,
+        "checkpoint_budget_bytes": 4294967296,
+        "checkpoint_margin_s": 0.05,
+        "checkpoint_use_probability": 0.8
+      },
+      "param_hash": "6ffbee523ff991728e430758a35104a622abbb224043acecb3976cfe43d4cb75",
+      "server_requirements": {
+        "P": 2,
+        "ctx_size": 24576,
+        "kv_unified": false,
+        "cache_ram_mib": 0,
+        "cache_idle_slots": false
+      },
+      "server_group": "P2-C24576-RAM0-idle0",
+      "reference_only": false,
+      "evidence": {
+        "source_policy_label": "cache-a4",
+        "param_hash": "6ffbee523ff991728e430758a35104a622abbb224043acecb3976cfe43d4cb75",
+        "run_ids": [
+          "phase2-cache-6ffbee523ff9-Web1f94eb47ec-Cf1d38a7a76e1-8cf3daa594de-S101-T0",
+          "phase2-cache-6ffbee523ff9-Web1f94eb47ec-Cf1d38a7a76e1-8cf3daa594de-S102-T0",
+          "phase2-cache-6ffbee523ff9-Web1f94eb47ec-Cf1d38a7a76e1-8cf3daa594de-S103-T0"
+        ],
+        "seeds": [
+          101,
+          102,
+          103
+        ],
+        "trials_by_seed": {
+          "101": [
+            0
+          ],
+          "102": [
+            0
+          ],
+          "103": [
+            0
+          ]
+        },
+        "raw_records": [
+          "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/dev/dev/main/cache-a4/S101-T0/raw/macro_runs.jsonl",
+          "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/dev/dev/main/cache-a4/S102-T0/raw/macro_runs.jsonl",
+          "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/dev/dev/main/cache-a4/S103-T0/raw/macro_runs.jsonl"
+        ],
+        "jobs_per_min_mean": 2.7857785595168596,
+        "slowdown_short_mean": 2.1906089921209944
+      },
+      "seed": 1103,
+      "trial": 0,
+      "trial_order": 1,
+      "workload": {
+        "path": "/home/ec2-user/memory-aware-agent-edge-serving/runs/final/workload_eval.json",
+        "sha256": "f1eabdce66ec4860a70ae47ce8695117276fed5eaf3a454f3d0760d23b3a1cd5"
+      },
+      "condition": "main",
+      "gap": "lognormal:2:1",
+      "arrival": "scaled:3.5",
+      "results_dir": "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/eval/eval/main/cache/S1103-T0",
+      "command": [
+        "/home/ec2-user/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/bin/python3.13",
+        "-m",
+        "phase2.bench",
+        "--workload",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/final/workload_eval.json",
+        "--policy-label",
+        "cache",
+        "--results-dir",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/eval/eval/main/cache/S1103-T0",
+        "--policies",
+        "cache",
+        "--seeds",
+        "1103",
+        "--trials",
+        "1",
+        "--trial-start",
+        "0",
+        "--trial-order-start",
+        "1",
+        "--num-jobs",
+        "20",
+        "--gap",
+        "lognormal:2:1",
+        "--arrival",
+        "scaled:3.5",
+        "--base-url",
+        "http://127.0.0.1:18080",
+        "--server-record",
+        "/home/ec2-user/memory-aware-agent-edge-serving/.server.json",
+        "--cost-profile",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/profiles/profile.json",
+        "--platform-id",
+        "t4-g4dn-xlarge",
+        "--kv-precision",
+        "f16",
+        "--timeout-s",
+        "3600.0",
+        "--request-timeout-s",
+        "300.0",
+        "--skip-done",
+        "--policy-overrides",
+        "{\"cache\":{\"affinity\":true,\"aging_s\":4.0,\"cache_policy\":\"cost\",\"checkpoint\":false,\"checkpoint_budget_bytes\":4294967296,\"checkpoint_margin_s\":0.05,\"checkpoint_use_probability\":0.8,\"concurrency\":2,\"ctx_per_slot\":12288,\"jobs_active\":0,\"lease_max_s\":60.0,\"queue_rule\":\"fifo\",\"slots\":2,\"ttl_s\":2.0}}"
+      ]
+    },
+    {
+      "label": "cache",
+      "policy": "cache",
+      "config": {
+        "name": "cache",
+        "concurrency": 2,
+        "slots": 2,
+        "ctx_per_slot": 12288,
+        "jobs_active": 0,
+        "queue_rule": "fifo",
+        "cache_policy": "cost",
+        "affinity": true,
+        "aging_s": 4.0,
+        "ttl_s": 2.0,
+        "lease_max_s": 60.0,
+        "checkpoint": false,
+        "checkpoint_budget_bytes": 4294967296,
+        "checkpoint_margin_s": 0.05,
+        "checkpoint_use_probability": 0.8
+      },
+      "param_hash": "6ffbee523ff991728e430758a35104a622abbb224043acecb3976cfe43d4cb75",
+      "server_requirements": {
+        "P": 2,
+        "ctx_size": 24576,
+        "kv_unified": false,
+        "cache_ram_mib": 0,
+        "cache_idle_slots": false
+      },
+      "server_group": "P2-C24576-RAM0-idle0",
+      "reference_only": false,
+      "evidence": {
+        "source_policy_label": "cache-a4",
+        "param_hash": "6ffbee523ff991728e430758a35104a622abbb224043acecb3976cfe43d4cb75",
+        "run_ids": [
+          "phase2-cache-6ffbee523ff9-Web1f94eb47ec-Cf1d38a7a76e1-8cf3daa594de-S101-T0",
+          "phase2-cache-6ffbee523ff9-Web1f94eb47ec-Cf1d38a7a76e1-8cf3daa594de-S102-T0",
+          "phase2-cache-6ffbee523ff9-Web1f94eb47ec-Cf1d38a7a76e1-8cf3daa594de-S103-T0"
+        ],
+        "seeds": [
+          101,
+          102,
+          103
+        ],
+        "trials_by_seed": {
+          "101": [
+            0
+          ],
+          "102": [
+            0
+          ],
+          "103": [
+            0
+          ]
+        },
+        "raw_records": [
+          "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/dev/dev/main/cache-a4/S101-T0/raw/macro_runs.jsonl",
+          "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/dev/dev/main/cache-a4/S102-T0/raw/macro_runs.jsonl",
+          "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/dev/dev/main/cache-a4/S103-T0/raw/macro_runs.jsonl"
+        ],
+        "jobs_per_min_mean": 2.7857785595168596,
+        "slowdown_short_mean": 2.1906089921209944
+      },
+      "seed": 1103,
+      "trial": 1,
+      "trial_order": 0,
+      "workload": {
+        "path": "/home/ec2-user/memory-aware-agent-edge-serving/runs/final/workload_eval.json",
+        "sha256": "f1eabdce66ec4860a70ae47ce8695117276fed5eaf3a454f3d0760d23b3a1cd5"
+      },
+      "condition": "main",
+      "gap": "lognormal:2:1",
+      "arrival": "scaled:3.5",
+      "results_dir": "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/eval/eval/main/cache/S1103-T1",
+      "command": [
+        "/home/ec2-user/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/bin/python3.13",
+        "-m",
+        "phase2.bench",
+        "--workload",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/final/workload_eval.json",
+        "--policy-label",
+        "cache",
+        "--results-dir",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/eval/eval/main/cache/S1103-T1",
+        "--policies",
+        "cache",
+        "--seeds",
+        "1103",
+        "--trials",
+        "1",
+        "--trial-start",
+        "1",
+        "--trial-order-start",
+        "0",
+        "--num-jobs",
+        "20",
+        "--gap",
+        "lognormal:2:1",
+        "--arrival",
+        "scaled:3.5",
+        "--base-url",
+        "http://127.0.0.1:18080",
+        "--server-record",
+        "/home/ec2-user/memory-aware-agent-edge-serving/.server.json",
+        "--cost-profile",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/profiles/profile.json",
+        "--platform-id",
+        "t4-g4dn-xlarge",
+        "--kv-precision",
+        "f16",
+        "--timeout-s",
+        "3600.0",
+        "--request-timeout-s",
+        "300.0",
+        "--skip-done",
+        "--policy-overrides",
+        "{\"cache\":{\"affinity\":true,\"aging_s\":4.0,\"cache_policy\":\"cost\",\"checkpoint\":false,\"checkpoint_budget_bytes\":4294967296,\"checkpoint_margin_s\":0.05,\"checkpoint_use_probability\":0.8,\"concurrency\":2,\"ctx_per_slot\":12288,\"jobs_active\":0,\"lease_max_s\":60.0,\"queue_rule\":\"fifo\",\"slots\":2,\"ttl_s\":2.0}}"
+      ]
+    },
+    {
+      "label": "fifo",
+      "policy": "fifo",
+      "config": {
+        "name": "fifo",
+        "concurrency": 2,
+        "slots": 2,
+        "ctx_per_slot": 12288,
+        "jobs_active": 0,
+        "queue_rule": "fifo",
+        "cache_policy": "lru",
+        "affinity": false,
+        "aging_s": 30.0,
+        "ttl_s": 2.0,
+        "lease_max_s": 10.0,
+        "checkpoint": false,
+        "checkpoint_budget_bytes": 4294967296,
+        "checkpoint_margin_s": 0.05,
+        "checkpoint_use_probability": 0.8
+      },
+      "param_hash": "42eadd78d3bca622a2b6d1faa339dd8f96bb77f7ada6f9eda662f83f1c87d5ff",
+      "server_requirements": {
+        "P": 2,
+        "ctx_size": 24576,
+        "kv_unified": false,
+        "cache_ram_mib": 0,
+        "cache_idle_slots": false
+      },
+      "server_group": "P2-C24576-RAM0-idle0",
+      "reference_only": false,
+      "evidence": {
+        "source_policy_label": "fifo",
+        "param_hash": "42eadd78d3bca622a2b6d1faa339dd8f96bb77f7ada6f9eda662f83f1c87d5ff",
+        "run_ids": [
+          "phase2-fifo-42eadd78d3bc-Web1f94eb47ec-Cf1d38a7a76e1-8cf3daa594de-S101-T0",
+          "phase2-fifo-42eadd78d3bc-Web1f94eb47ec-Cf1d38a7a76e1-8cf3daa594de-S102-T0",
+          "phase2-fifo-42eadd78d3bc-Web1f94eb47ec-Cf1d38a7a76e1-8cf3daa594de-S103-T0"
+        ],
+        "seeds": [
+          101,
+          102,
+          103
+        ],
+        "trials_by_seed": {
+          "101": [
+            0
+          ],
+          "102": [
+            0
+          ],
+          "103": [
+            0
+          ]
+        },
+        "raw_records": [
+          "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/dev/dev/main/fifo/S101-T0/raw/macro_runs.jsonl",
+          "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/dev/dev/main/fifo/S102-T0/raw/macro_runs.jsonl",
+          "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/dev/dev/main/fifo/S103-T0/raw/macro_runs.jsonl"
+        ],
+        "jobs_per_min_mean": 2.633883800630553,
+        "slowdown_short_mean": 2.321619014716043
+      },
+      "seed": 1103,
+      "trial": 1,
+      "trial_order": 1,
+      "workload": {
+        "path": "/home/ec2-user/memory-aware-agent-edge-serving/runs/final/workload_eval.json",
+        "sha256": "f1eabdce66ec4860a70ae47ce8695117276fed5eaf3a454f3d0760d23b3a1cd5"
+      },
+      "condition": "main",
+      "gap": "lognormal:2:1",
+      "arrival": "scaled:3.5",
+      "results_dir": "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/eval/eval/main/fifo/S1103-T1",
+      "command": [
+        "/home/ec2-user/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/bin/python3.13",
+        "-m",
+        "phase2.bench",
+        "--workload",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/final/workload_eval.json",
+        "--policy-label",
+        "fifo",
+        "--results-dir",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/eval/eval/main/fifo/S1103-T1",
+        "--policies",
+        "fifo",
+        "--seeds",
+        "1103",
+        "--trials",
+        "1",
+        "--trial-start",
+        "1",
+        "--trial-order-start",
+        "1",
+        "--num-jobs",
+        "20",
+        "--gap",
+        "lognormal:2:1",
+        "--arrival",
+        "scaled:3.5",
+        "--base-url",
+        "http://127.0.0.1:18080",
+        "--server-record",
+        "/home/ec2-user/memory-aware-agent-edge-serving/.server.json",
+        "--cost-profile",
+        "/home/ec2-user/memory-aware-agent-edge-serving/runs/phase2/5_t4_campaign/profiles/profile.json",
+        "--platform-id",
+        "t4-g4dn-xlarge",
+        "--kv-precision",
+        "f16",
+        "--timeout-s",
+        "3600.0",
+        "--request-timeout-s",
+        "300.0",
+        "--skip-done",
+        "--policy-overrides",
+        "{\"fifo\":{\"affinity\":false,\"aging_s\":30.0,\"cache_policy\":\"lru\",\"checkpoint\":false,\"checkpoint_budget_bytes\":4294967296,\"checkpoint_margin_s\":0.05,\"checkpoint_use_probability\":0.8,\"concurrency\":2,\"ctx_per_slot\":12288,\"jobs_active\":0,\"lease_max_s\":10.0,\"queue_rule\":\"fifo\",\"slots\":2,\"ttl_s\":2.0}}"
+      ]
+    }
+  ]
+}
