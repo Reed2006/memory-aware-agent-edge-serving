@@ -8,8 +8,11 @@ llama.cpp server. This page maps every Phase 2 file. Read the docs in number ord
 - **Frontier supplement:** complete.
 - **Arrival-rate / workload-mix supplement:** complete (48 runs); all five predictions
   hold.
-- **Second-platform (T4) campaign:** not started.
-- What is left, and who does it: [7_TODO.md](7_TODO.md).
+- **Second-platform (T4) campaign:** complete (2026-12-05): main campaign, heavy seeds and
+  rate/mix. Results: [8_T4_RESULTS.md](8_T4_RESULTS.md).
+- **Final report:** `report/phase2.tex` / `report/phase2.pdf` (2026-12-07). Its tables,
+  figures and quoted numbers come from `scripts/phase2/8_final_report.py`.
+- The handoff that preceded the T4 runs: [7_TODO.md](7_TODO.md).
 
 ## The question, the system, the answer so far
 
@@ -63,6 +66,7 @@ Details: [4_FAIRNESS_EFFICIENCY.md](4_FAIRNESS_EFFICIENCY.md).
 | [5_FRONTIER_PREREG.md](5_FRONTIER_PREREG.md) | Pre-registration of the frontier supplement (3 new heavy seeds) |
 | [6_RATE_MIX_PREREG.md](6_RATE_MIX_PREREG.md) | Pre-registration of the arrival-rate and workload-mix supplement |
 | [7_TODO.md](7_TODO.md) | Handoff: the second server, what this Mac still lacks, expected conclusions, the cross-platform method |
+| [8_T4_RESULTS.md](8_T4_RESULTS.md) | T4 results: where each summary is, the frozen choices, provenance |
 
 ## Code
 
@@ -95,6 +99,7 @@ before running.
 | 3 | `scripts/phase2/3_frontier_check.py` | Prints the frontier tables and the P1–P5 verdicts |
 | 4 | `scripts/phase2/4_rate_mix_run.sh` | Arrival-rate / mix supplement driver (`--until HH:MM`; `touch runs/phase2/4_m4_rate_mix/STOP` to stop; finished runs are skipped) |
 | 4 | `scripts/phase2/4_rate_mix_check.py` | Prints the rate/mix tables and the R1–R5 verdicts |
+| report | `scripts/phase2/8_final_report.py` | Regenerates the final report's tables (`report/generated/`), figures (`report/figures/p2_*.pdf`) and `report/phase2_numbers.md` from the committed summaries; needs no model |
 
 ## Results (`runs/phase2/`)
 
