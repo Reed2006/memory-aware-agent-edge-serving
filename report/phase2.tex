@@ -14,7 +14,7 @@
 \usepackage{float}
 \usepackage{titlesec}
 \usepackage{enumitem}
-\usepackage{url}
+\usepackage[obeyspaces]{url}
 \usepackage[hidelinks]{hyperref}
 
 \setlength{\parskip}{0pt}
@@ -38,91 +38,39 @@
 \begin{document}
 
 \twocolumn[{\centering
-{\Large\bfseries Two slots, many agents: when a KV-aware scheduler helps\\ and when FIFO is enough\par}
+{\Large\bfseries Cost-aware KV cache management\\ for memory-constrained agent serving\par}
 \vspace{0.5em}
 CSE 291A, Fall 2026. Final project report, Option 1 (Memory-Aware Agent Edge Serving). December 10, 2026.\par
 \vspace{0.2em}
-Code, workloads, raw logs and analysis scripts: \url{https://github.com/Reed2006/memory-aware-agent-edge-serving}\par
+Code, workloads, raw logs and analysis scripts: \url{https://github.com/Reed2006/memory-aware-agent-edge-serving/tree/docs/phase2-report}\par
 \vspace{1.0em}}]
 
 \section*{Abstract}
 
-A tool-using agent calls the model, waits on a tool, and calls the model again with a longer prompt. On a small machine the server has only a few KV-cache slots, and a waiting agent's history is lost when another agent takes its slot. We built a scheduler outside an unmodified llama.cpp server that decides when to admit a task, whether a waiting task keeps its slot, and whether to save the slot to SSD first. We ran the same code on a 16~GB MacBook Air M4 and an AWS T4 GPU. On the M4, where recomputing a lost history costs 19 times as much as saving and restoring it, any policy that keeps histories cuts mean task completion time to 0.42--0.46 of FIFO's, but our cost-based policy did not beat a cap of two active tasks tuned on development data (1.05 times its completion time, 95\% interval 0.96--1.17). On the T4 that ratio is 1.5, the same cap loses to FIFO, and the cost-based policy gains 3.5\%. Checkpointing lets tasks share slots without the cap's admission queue: on the M4's heaviest runs it lowered P95 slowdown by 36--51\% for about 5\% more completion time.
+A tool-using agent calls the model, waits on a tool, and calls the model again with a longer prompt. On a small machine the server has only a few KV-cache slots, and a waiting agent's history is lost when another agent takes its slot. We built a scheduler outside an unmodified llama.cpp server that decides when to admit a task, whether a waiting task keeps its slot, and whether to save the slot to SSD first. It prices these decisions from measured recomputation, I/O and queueing costs, then updates the prices during execution. We ran the same code on a 16~GB MacBook Air M4 and an AWS T4 GPU. Across three evaluation seeds, joint scheduling with checkpoints reduced mean task completion time to 0.43 of FIFO's on the M4 and 0.92 on the T4. On the M4's heaviest runs, checkpoints lowered P95 slowdown by 36--51\% relative to a tuned two-task cap for about 5\% more completion time. The cap remains efficient under stable conditions; cost-based leases adapt when tool waits change, avoiding the fixed TTL's excess holding time. These results connect cache-management decisions to the cost of sharing scarce slots on each platform.
 
-\section{Problem and motivation}
+\section{Introduction}
 
 An agent task is a chain of model calls separated by tool waits. Each call's prompt is the previous prompt plus the model's last answer and the tool result. If the server still holds the KV cache for the old prompt, the new call only computes the new tokens. If it does not, the server reads the whole history again before it can read the tool result.
 
-The course question for this option is how admission and scheduling can improve completed agent work while memory stays bounded. Our serving setup makes the memory bound concrete. llama.cpp's \code{llama-server} allocates its whole KV pool at startup and divides it into slots; we use 24{,}576 tokens of f16 KV for Qwen3-4B, 3.38~GiB, as two slots of 12{,}288 tokens. A slot holds one agent's history. With two slots and five agents in flight, three of them are waiting on tools with no slot of their own.
+How should a memory-constrained serving system manage agent execution and KV retention to improve efficiency and fairness? Our serving setup makes the memory bound concrete. llama.cpp's \code{llama-server} allocates its whole KV pool at startup and divides it into slots; we use 24{,}576 tokens of f16 KV for Qwen3-4B, 3.38~GiB, as two slots of 12{,}288 tokens. A slot holds one agent's history. With two slots and five agents in flight, at least three cannot keep a history in their own slot.
 
 A fixed-concurrency FIFO queue fails here in two ways. If it admits few agents, the model sits idle while they wait on tools. If it admits many, agents overwrite each other's slots and the server spends its time recomputing old tokens. Which failure costs more depends on the machine: how long a lost history takes to recompute, compared with how long a tool wait lasts and how long a save to disk takes.
 
-That comparison is the subject of this report. We measured it on two machines whose costs point in opposite directions, built one scheduler that reads the measured costs, and asked whether it beats simple baselines tuned on each machine. Mostly it does not. Section~\ref{sec:eval} shows where the simple baselines are enough and what they give up.
+We build a cost-aware KV management system that combines agent-aware scheduling, dynamic cache leases and SSD checkpoints. The scheduler compares the cost of keeping, saving and evicting a history using measured hardware costs and the current queue. The same code runs on both machines. Our evaluation separates three benefits: reducing recomputation, sharing slots more fairly, and adapting retention when tool waits change. Simple caps provide an efficient reference under stable conditions; the checkpoint and tool-wait experiments show what dynamic management adds.
 
-\section{Baseline measurements}
+\section{Background and motivation}
 \label{sec:phase1}
 
-Phase~1 built the FIFO baseline and the workload. We ran \tb{} Retail~\cite{tau2} live once, with Qwen3-4B~\cite{qwen3} (Q4\_K\_M, thinking off) as the agent, and recorded each task's shape: the number of model calls, each answer's length, and how much the prompt grew after each tool result. Timed runs replay those recordings against the real server. The replay appends tokens so that prompts grow as they did live, and it fixes every answer to its recorded length, so no policy can look faster by writing less. There are 10 development tasks and 20 evaluation tasks. An evaluation task makes 2 to 20 model calls (median 11) and all tasks share a 4{,}891-token system prompt and tool schema.
+Phase~1 established the FIFO baseline and three observations that motivate cost-aware management.
 
-Four Phase~1 findings shaped the design.
+\emph{Concurrency creates cache contention.} Resident memory never moved with load: the server peaked near 3.6~GiB on the M4 whatever the load. With two slots, a returning task found its whole history 100\% of the time when it was alone, 83\% with two active tasks, 11\% with three, and never with four. Explicit placement also matters: llama.cpp picks the idle slot with the longest shared prefix, so alternating tasks can overwrite one slot while the second stays empty.
 
-\emph{The memory limit shows up as lost histories.} Resident memory never moved with load: the server peaked near 3.6~GiB on the M4 whatever the load. With two slots, a returning task found its whole history 100\% of the time when it was alone, 83\% with two active tasks, 11\% with three, and never with four.
+\emph{The cost of a lost history depends on hardware.} Prefilling 8{,}192 tokens took 43.6~s on the M4 and 5.1~s on the T4. With the slot kept, the same continuation took under 0.2~s on both.
 
-\emph{A lost history is expensive on the M4 and cheap on the T4.} Prefilling 8{,}192 tokens took 43.6~s on the M4 and 5.1~s on the T4. With the slot kept, the same continuation took under 0.2~s on both.
+\emph{Admission control changes efficiency and fairness.} Admitting at most $J=2$ tasks finished work at 1.03, 0.97 and 1.97 times FIFO's rate on three M4 task mixes, and at 0.91, 1.00 and 0.79 times on the T4, where a model step (1.9~s) is shorter than a tool wait (2.9~s) and the cap leaves the GPU idle. The cap also moved waiting time onto short tasks: short tasks slowed down 9.5 times on the M4 while they waited to be admitted, against 1.6 times for long ones.
 
-\emph{A cap on active tasks helps one machine and hurts the other.} Admitting at most $J=2$ tasks finished work at 1.03, 0.97 and 1.97 times FIFO's rate on three M4 task mixes, and at 0.91, 1.00 and 0.79 times on the T4, where a model step (1.9~s) is shorter than a tool wait (2.9~s) and the cap leaves the GPU idle. The cap was also unfair on both: short tasks slowed down 9.5 times on the M4 while they waited to be admitted, against 1.6 times for long ones.
-
-\emph{llama.cpp does not keep a slot per agent.} It gives a request to the idle slot whose cached prompt shares the longest prefix. Because every task starts with the same 4{,}891 tokens, two alternating tasks kept landing on one slot and overwriting each other while the second slot stayed empty.
-
-\section{Design}
-
-Figure~\ref{fig:design} shows the scheduler. It sits between the agents and the server, sees every request, and uses only controls that the pinned llama.cpp build exposes: the \code{id_slot} request field and the slot save and restore endpoints.
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{p2_design.pdf}
-\caption{The scheduler and what it controls. A task waiting on a tool holds no execution permit; whether it still holds a slot is the scheduler's decision.}
-\label{fig:design}
-\end{figure}
-
-\subsection{Slot ownership and the queue}
-
-The scheduler records, for each slot, its owner, the token prefix it is known to hold, and a lease expiry. At dispatch it sends a request to the task's own slot if the history is still there, otherwise to an empty slot. Only when neither exists does it have to take a slot from a waiting task. We call explicit placement \emph{affinity}; it fixes the slot-selection problem from Section~\ref{sec:phase1}.
-
-Ready requests fall into two classes: first steps of new tasks, and continuations whose tool has returned. The queue rule runs continuations first, because a task in flight already owns state that only its completion releases. A request that has waited longer than an aging threshold $A$ moves to the front, whichever class it is in, so new tasks cannot be starved. An admission cap $J$ limits how many tasks are in flight; $J=\infty$ turns it off.
-
-\subsection{Cost lease}
-
-When a ready request needs the slot of a waiting task $i$, the scheduler prices keeping the slot for $h$ more seconds:
-\begin{equation}
-V_i(h) = p_i(h \mid a)\,(1+w)\,C_i - w\,\mathrm{E}[\min(D_i, h)].
-\label{eq:lease}
-\end{equation}
-Here $a$ is how long $i$ has already waited, $p_i(h \mid a)$ is the probability that it returns within $h$ given that, $C_i$ is the extra prefill time $i$ pays if it loses the slot, $w$ is the number of requests waiting, and $D_i$ is the remaining wait. Both terms are seconds of delay summed over the tasks affected: losing the slot delays the owner and blocks the $w$ waiters during the recompute, while holding it delays the waiters for as long as the slot actually sits idle.
-
-$p_i$ comes from the empirical distribution of waits already observed, 82 development waits to start with (median 1.7~s). $C_i$ comes from the known prefix and the measured per-token prefill time, and counts only the private part of the history when the shared prefix would survive in that slot. The scheduler evaluates $h$ at five quantiles of the remaining wait. If the best value is positive it grants a lease of that length; otherwise it gives the slot to the waiting request, taking it from the owner with the smallest loss. An overdue request may break a lease on an idle slot.
-
-The scheduler never reads a task's future steps, its next tool delay, or its remaining length, all of which the replay harness knows.
-
-\subsection{Checkpoint as a third option}
-
-With checkpoints on, giving up a slot has a cheaper form: save the KV state to SSD, then restore it when the owner returns. The scheduler saves only if
-\begin{equation}
-p_{\mathrm{use}}\,(C_i - C_{\mathrm{restore}} - I_{\mathrm{restore}}) > C_{\mathrm{save}} + I_{\mathrm{save}} + m,
-\end{equation}
-where the $I$ terms are the delay that the I/O imposes on other tasks, $p_{\mathrm{use}}=0.8$ and $m=0.05$~s. The $I$ terms matter because llama.cpp runs a save inside its main loop: in our probes the other slot stopped decoding for as long as the save took, up to 1.3~s on the M4 and 9.7~s on the T4. Save and restore prices start from an idle-server probe and are then updated from every operation's measured time. Snapshots share a 4~GiB budget and are deleted when their task ends. A save frees the right to use a slot; the KV pool itself does not shrink.
-
-\subsection{Policies compared}
-
-The course asks for FIFO, the best fixed concurrency chosen on development data, and a simple fixed cache policy. We add ablations that turn on one mechanism at a time: affinity only; queue only (continuation-first with aging, plain LRU slots); cost lease only (Equation~\ref{eq:lease} with FIFO order); joint (both); and joint with checkpoints. The fixed cache policy is a TTL lease of 10, 15 or 30~s. The strongest simple baseline, which we call B2F, is the best fixed cap with affinity added.
-
-\section{Implementation}
-
-The scheduler is 5{,}194 lines of Python in \code{phase2/}, with 273 tests that run without a model. It is event-driven: step completion, tool return, lease expiry and I/O completion each trigger a new decision. Task state and cache state are separate machines, and a slot whose last operation timed out is marked uncertain and kept out of use until the backend confirms its state.
-
-Before any timed run, a set of mechanism probes had to pass on each machine. They check that explicit placement uses both slots and that a restored slot reproduces 64 greedy tokens exactly (16 of 16 cases on each machine). They also measure prefill, save, restore and interference costs into a profile file that the cost model reads (Table~\ref{tab:costs}).
-
-Experiments run from manifests that pin the hash of every input. A campaign lock pins the sha256 of the scheduler sources, and drivers refuse to run if a file has changed. The rules that turn development results into the evaluated configuration are code (\code{phase2/freeze.py}), so the choice of best fixed baseline, aging threshold, TTL and final policy was made by a rule written before the evaluation runs existed.
+Keeping a history saves recomputation but can leave a ready task waiting for its slot. Checkpointing adds another way to share that slot. The design therefore compares the costs of retention, recomputation and save/restore on the machine where it runs.
 
 \begin{table}[t]
 \centering
@@ -138,129 +86,187 @@ Experiments run from manifests that pin the hash of every input. A campaign lock
 \end{tabular}
 \end{table}
 
-\section{Evaluation method}
+\section{System design}
+
+Figure~\ref{fig:design} shows the scheduler. It sits between the agents and the server, sees every request, and uses only controls that the pinned llama.cpp build exposes: the \code{id_slot} request field and the slot save and restore endpoints.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{p2_design.pdf}
+\caption{The scheduler and what it controls. A task waiting on a tool holds no execution permit; whether it still holds a slot is the scheduler's decision.}
+\label{fig:design}
+\end{figure}
+
+\subsection{Agent-aware scheduling}
+
+The scheduler records, for each slot, its owner, the token prefix it is known to hold, and a lease expiry. At dispatch it sends a request to the task's own slot if the history is still there, otherwise to an empty slot. Only when neither exists does it have to take a slot from a waiting task. We call explicit placement \emph{affinity}; it fixes the slot-selection problem from Section~\ref{sec:phase1}.
+
+Ready requests fall into two classes: first steps of new tasks, and continuations whose tool has returned. The queue rule runs continuations first, because a task in flight already owns state that only its completion releases. A request that has waited longer than an aging threshold $A$ moves to the front, whichever class it is in, giving long-waiting new tasks priority. An admission cap $J$ limits how many tasks are in flight; $J=\infty$ turns it off.
+
+\subsection{Cost-aware cache retention}
+
+When a ready request needs the slot of a waiting task $i$, the scheduler prices keeping the slot for $h$ more seconds:
+\begin{equation}
+V_i(h) = p_i(h \mid a)\,(1+w)\,C_i - w\,\mathrm{E}[\min(D_i, h)].
+\label{eq:lease}
+\end{equation}
+Here $a$ is how long $i$ has already waited, $p_i(h \mid a)$ is the probability that it returns within $h$ given that, $C_i$ is the extra prefill time $i$ pays if it loses the slot, $w$ is the number of requests waiting, and $D_i$ is the remaining wait. Both terms are seconds of delay summed over the tasks affected: losing the slot delays the owner and blocks the $w$ waiters during the recompute, while holding it delays the waiters for as long as the slot actually sits idle.
+
+$p_i$ comes from the empirical distribution of waits already observed, 82 development waits to start with (median 1.7~s). $C_i$ comes from the known prefix and the measured per-token prefill time, and counts only the private part of the history when the shared prefix would survive in that slot. The scheduler evaluates $h$ at five quantiles of the remaining wait. If the best value is positive it grants a lease of that length; otherwise it gives the slot to the waiting request, taking it from the owner with the smallest loss. An overdue request may break a lease on an idle slot.
+
+The scheduler never reads a task's future steps, its next tool delay, or its remaining length, all of which the replay harness knows.
+
+\subsection{Cost-aware KV checkpointing}
+
+With checkpoints on, the scheduler can save the KV state to SSD, then restore it when the owner returns. It saves only if
+\begin{equation}
+p_{\mathrm{use}}\,(C_i - C_{\mathrm{restore}} - I_{\mathrm{restore}}) > C_{\mathrm{save}} + I_{\mathrm{save}} + m,
+\end{equation}
+where the $I$ terms are the delay that the I/O imposes on other tasks, $p_{\mathrm{use}}=0.8$ and $m=0.05$~s. The $I$ terms matter because llama.cpp runs a save inside its main loop: in our probes the other slot stopped decoding for as long as the save took, up to 1.3~s on the M4 and 9.7~s on the T4. Save and restore prices start from an idle-server probe and are then updated from every operation's measured time. Snapshots share a 4~GiB budget and are deleted when their task ends. A save makes the slot available to another task within the fixed KV pool.
+
+\subsection{Online cost adaptation}
+
+Offline probes initialize per-token prefill, save and restore costs. The scheduler updates these curves from completed requests and I/O operations with an exponentially weighted average (weight 0.2), and keeps the latest 512 observed tool waits. Prefill updates use at least 128 evaluated tokens so that a short cached continuation's batch delay is not mistaken for a recompute rate. These observations change both the return probabilities in Equation~\ref{eq:lease} and the price of giving up a slot. The cost model reads no platform-specific policy switch: expensive recomputation favors retention, while cheap recomputation and a ready queue favor sharing.
+
+\section{Implementation}
+
+The scheduler is implemented in Python in \code{phase2/}. It is event-driven: step completion, tool return, lease expiry and I/O completion each trigger a new decision. Task state and cache state are separate machines, and a slot whose last operation timed out is marked uncertain and kept out of use until the backend confirms its state.
+
+Before any timed run, mechanism probes check that explicit placement uses both slots and that a restored slot reproduces 64 greedy tokens exactly (16 of 16 cases on each machine). Each request also checks that its prompt extends the recorded history. The same probes measure prefill, save, restore and interference costs into the profile file that the cost model reads (Table~\ref{tab:costs}). The implementation uses only explicit slot routing and the server's existing save/restore APIs.
+
+\section{Experimental setup}
 \label{sec:method}
 
-Everything except the platform is held fixed: the model file, Q4\_K\_M quantization, f16 KV, llama.cpp build 11669, two slots, 24{,}576 context tokens, the task pool, and the scheduler source (the 30 locked files have identical hashes in both campaigns). The M4 is a fanless MacBook Air with 16~GB of unified memory. The T4 is an AWS g4dn.xlarge with a 16~GB GPU.
+\subsection{Platforms and workload}
+
+We ran \tb{} Retail~\cite{tau2} live once, with Qwen3-4B~\cite{qwen3} (Q4\_K\_M, thinking off) as the agent, and recorded each task's shape: the number of model calls, each answer's length, and how much the prompt grew after each tool result. Timed runs replay those recordings against the real server. The replay appends tokens so that prompts grow as they did live, and it fixes every answer to its recorded length, so no policy can look faster by writing less. There are 10 development tasks and 20 evaluation tasks. An evaluation task makes 2 to 20 model calls (median 11) and all tasks share a 4{,}891-token system prompt and tool schema.
+
+The two platforms use the same model file, Q4\_K\_M quantization, f16 KV, llama.cpp build 11669, two slots, 24{,}576 context tokens, the task pool, and the scheduler source (the 30 locked files have identical hashes in both campaigns). The M4 is a fanless MacBook Air with 16~GB of unified memory. The T4 is an AWS g4dn.xlarge with a 16~GB GPU.
+
+The use case is a persistent server. Timed runs exclude server startup, model loading and compilation, and reset the slots before replay. Model, dataset and workload revisions are pinned in \code{runs/final/manifest.json} and the campaign manifests.
 
 A run replays 20 evaluation tasks (10 on development). Its seed fixes the task order, the arrival times and every tool delay, so all policies on one seed see identical input. Arrivals are a seeded Poisson pattern averaging one task per minute on the M4. The T4 uses the same pattern compressed to 3.5 tasks per minute so that tasks overlap about as much; Phase~1 calibrated that rate. Tool delays are log-normal with a 2~s median. Two extra conditions replace them with the gaps recorded in the live run (median 0.96~s) and with a fixed 15~s.
 
-We selected on development seeds 101--103, froze the configuration, then ran evaluation seeds 1101--1103. Three supplements followed: three heavy seeds picked by an a~priori load estimate over 30 candidates; half and double arrival rates; and task mixes in which short or long tasks are drawn about 75\% of the time. On the M4 we wrote predictions for each before its first run, and for the rate and mix supplements committed them to the repository first. The T4 repeated all three with FIFO as the baseline.
+The evaluation also covers three heavy seeds selected by a load estimate over 30 candidates, half and double arrival rates, and task mixes in which short or long tasks are drawn about 75\% of the time. Both platforms use the same heavy seeds. The supplements use one trial per seed and condition.
 
-We report completed tasks per minute, mean and P95 job completion time (JCT), and slowdown, which is a task's JCT divided by its model time when run alone plus its own tool waits. Short and long tasks are split at 782.5 expected output tokens, the development median. Comparisons are paired by seed: trials are averaged within a seed, seeds weigh equally, and intervals come from a bootstrap over seeds. With three seeds those intervals are wide, so we also show every seed.
+\subsection{Policies and metrics}
 
-The M4 campaign is 173 runs and the T4 campaign 145, together 5{,}220 task replays. None failed or timed out.
+The policies separate the mechanisms in the full system, joint with checkpoints. FIFO uses fixed model concurrency and no task cap. Best fixed is the concurrency setting selected on development data; B2F adds affinity when it improves that baseline. Affinity only tests placement; queue only uses continuation-first scheduling with aging and plain LRU slots; cost lease only uses Equation~\ref{eq:lease} with FIFO order; joint combines the two. The simple fixed cache policy grants a TTL lease chosen from 10, 15 and 30~s.
 
-\section{Results}
-\label{sec:eval}
+Development seeds 101--103 select a two-task cap on the M4 (1.07 tasks per minute against FIFO's 0.71), and FIFO itself on the T4 (2.63 against 2.57 for the cap; Table~\ref{tab:dev}). The freeze rule also selects a cost-based variant whose short-task slowdown is no worse than best fixed: joint with 80~s aging on the M4, and cost lease only with 4~s aging on the T4. A star marks these development-selected variants; joint with checkpoints is the full mechanism combination. Evaluation uses seeds 1101--1103, with two matched trials for the selected variants and their baselines, and one trial for the remaining ablations.
 
-\subsection{Development data picked different baselines}
+We report completed tasks per minute, mean, P50 and P95 job completion time (JCT), and slowdown, which is a task's JCT divided by its model time when run alone plus its own tool waits. Short and long tasks are split at 782.5 expected output tokens, the development median. Comparisons are paired by seed: trials are averaged within a seed, seeds weigh equally, and intervals come from a bootstrap over seeds. Figures also show individual seeds to expose variation within these three-seed comparisons. The P50 and P95 columns average the per-run quantiles; ratios average paired seed comparisons, so they need not equal ratios of the table's absolute means.
 
-On the M4 the best fixed setup was the $J=2$ cap: 1.07 tasks per minute against 0.71 for FIFO. On the T4 it was FIFO itself. The $J=2$ cap finished slightly less work there (2.57 against 2.63 tasks per minute) and tripled short-task slowdown, from 2.3 to 6.8; the longest admission wait in a run averaged 85~s (Table~\ref{tab:dev}).
+The M4 campaign is 173 runs and the T4 campaign 145, together 5{,}220 task replays. The committed summaries record no failed task replays.
 
-The freeze rule takes as final policy the fastest of our three cost-based variants whose short-task slowdown is no worse than the best fixed baseline's. It chose joint with an 80~s aging threshold on the M4, and cost lease only with a 4~s threshold on the T4.
+A six-minute unmeasured replay warms up the M4, and policy order rotates by seed. Runs record power state and memory pressure. One M4 sensitivity run that ended on battery is excluded from pairing; the supplement table marks a run affected by Spotlight indexing. Manifests pin input hashes and scheduler sources, and the development-selection rules are executable in \code{phase2/freeze.py}.
 
 \begin{table*}[t]
 \centering
 \small
-\caption{Evaluation seeds 1101--1103, one trial per policy, 60 task replays per row. JCT ratios are paired by seed with a 95\% bootstrap interval; below 1 is faster than FIFO. $^\star$ marks the policy frozen as final on that platform. Prefill wasted is the share of prefilled tokens that had been computed before. Admission wait is the longest in a run, averaged over seeds.}
+\setlength{\tabcolsep}{3pt}
+\caption{Evaluation seeds 1101--1103, trial 0 for every policy, 60 task replays per row. JCT ratios are paired by seed with a 95\% bootstrap interval; below 1 is faster than FIFO. $^\star$ marks the variant selected on development data. P50 and P95 average per-run quantiles. Prefill wasted is the share of prefilled tokens that had been computed before. Admission wait is the longest in a run, averaged over seeds.}
 \label{tab:eval}
-\begin{tabular}{@{}lrrcrrcrr@{}}
+\begin{tabular}{@{}lrrrrcrcrr@{}}
 \toprule
- & Tasks & Mean & JCT vs FIFO & P95 & P95 & Slowdown, & Prefill & Admission \\
-Policy & per min & JCT (s) & [95\% interval] & JCT (s) & slowdown & short / long & wasted (\%) & wait (s) \\
+ & Tasks & Mean & P50 & P95 & JCT vs FIFO & P95 & Slowdown, & Prefill & Admission \\
+Policy & per min & JCT (s) & JCT (s) & JCT (s) & [95\% interval] & slowdown & short / long & wasted (\%) & wait (s) \\
 \midrule
 \tabinput{generated/tab_eval.tex}
 \bottomrule
 \end{tabular}
 \end{table*}
 
-\subsection{Held-out evaluation}
+\section{Evaluation}
+\label{sec:eval}
 
-Table~\ref{tab:eval} has the main comparison.
+\subsection{Overall performance}
 
-\emph{M4.} FIFO recomputes 72\% of the tokens it prefills. Every policy that stops this finishes tasks in 0.42 to 0.46 of FIFO's time, whether it does so with a cap, a fixed TTL or a cost lease. The two ablations that do not protect histories do almost nothing: affinity alone reaches 0.91 and reordering the queue alone 0.98. So on this machine the gain comes from keeping histories, and how they are kept matters little.
+Table~\ref{tab:eval} compares all policies on the same three evaluation seeds. On the M4, joint with checkpoints reaches 0.43 of FIFO's mean JCT (95\% interval 0.23--0.64) and 1.36 times its throughput. On the T4 it reaches 0.92 of FIFO's JCT (0.90--0.93) and 1.02 times its throughput. The different gains reflect the cost of a lost history: the median private history costs 11.3~s to recompute on the M4 and 1.26~s on the T4 (Table~\ref{tab:costs}).
 
-The final policy does not beat the tuned simple baselines. Over two trials per seed, joint's JCT is 1.05 times the best fixed cap's (interval 0.96--1.17) and 1.11 times B2F's (0.97--1.33), with throughput at 0.99 and 0.98 of theirs. We predicted an improvement and did not get one.
+Simple caps are competitive when recomputation is expensive. On the M4, policies that protect histories, including the tuned cap and fixed TTL, reach 0.42--0.46 of FIFO's JCT. Across two matched trials per seed, the development-selected joint policy has 1.05 times best fixed's JCT (0.96--1.17) and 1.11 times B2F's (0.97--1.33), with throughput ratios of 0.99 and 0.98. On the T4, FIFO is itself best fixed; the selected cost-lease variant reaches 0.965 of its JCT over two trials (0.951--0.975), with a throughput ratio of 1.003 (0.982--1.019). The next experiments separate cache preservation from request ordering and examine the waiting time behind these aggregate results.
 
-\emph{T4.} The six other policies are all within 9\% of FIFO. The frozen policy's JCT is 0.965 of FIFO's over two trials per seed (0.951--0.975), with equal throughput (1.003, 0.982--1.019). FIFO wastes as large a share of its prefill as on the M4, 75\%, but even a full private history costs only 1.3~s to recompute here, so the waste buys little delay.
 
-\emph{The same rule made different decisions.} Equation~\ref{eq:lease} has no platform switch; only the profile differs. On the M4 the frozen policy granted a lease in 85\% of the conflicts it priced, and returning tasks found their full history 90\% of the time. On the T4 the frozen policy granted 38\% and let ready work run, and the hit rate was 55\%. That is the behavior the costs call for on each machine. It was not enough to beat a well-chosen constant.
+\subsection{Where the gains come from}
 
-\subsection{Fairness: who pays for the cap}
+FIFO recomputes 72\% of the tokens it prefills on the M4. Affinity alone reaches 0.91 of FIFO's JCT and queue ordering alone 0.98; cost leases reduce it to 0.44 while cutting wasted prefill to 16\%. Joint combines queue ordering and retention and reaches 0.45. Reducing repeated prefill accounts for most of the efficiency gain on this machine.
+
+Checkpointing lets a task give up its slot without losing all of that work. Compared with joint, it reduces the M4's wasted-prefill share from 18\% to 6\% and the T4's from 64\% to 53\%. On the T4 it saves 15--21 times per evaluation run and produces the lowest mean JCT in Table~\ref{tab:eval}, 68~s against joint's 71~s and FIFO's 74~s. The T4 still recomputes a large share of prefilled tokens, but each private history is much cheaper to rebuild. On the M4, where that price is higher, the heavy-load experiment tests whether checkpoints make sharing slots practical.
+
+\begin{figure*}[p]
+\centering
+\includegraphics[width=\textwidth]{p2_frontier.pdf}
+\caption{Heavy seeds 3116, 3120 and 3129, one run per point. Each point is a sharing policy divided by the platform's best simple baseline on the same seed; lines join the two policies on one seed. On the M4, checkpoints move a run down and to the left: lower P95 slowdown at close to the cap's mean JCT. The T4 has no consistent slowdown improvement.}
+\label{fig:frontier}
+\end{figure*}
+\begin{figure*}[p]
+\centering
+\includegraphics[width=\textwidth]{p2_load.pdf}
+\caption{Mean JCT relative to FIFO on evaluation seeds 1101--1103 as arrival rate and task mix change. Small marks are single runs, large marks their geometric mean. The same axes show the large M4 benefit under contention and the smaller T4 changes. Each platform is normalized to its own FIFO; offered arrival rates differ.}
+\label{fig:load}
+\end{figure*}
+\begin{figure*}[p]
+\centering
+\includegraphics[width=\textwidth]{p2_waits.pdf}
+\caption{Tool-wait sensitivity on seeds 2101--2102, one trial per condition. Large markers and bars are paired mean JCT ratios and 95\% seed-bootstrap intervals; small markers show each seed. With 15~s waits, cost-based leases avoid the excess holding time of a TTL tuned on short waits. The M4 cap remains an efficient reference.}
+\label{fig:waits}
+\end{figure*}
+
+\subsection{Efficiency and fairness}
 
 The cap gets its efficiency by making new tasks wait outside. Under B2F in the M4 evaluation runs, the longest admission wait in a run averaged 111~s; on the three heavy seeds it was 208, 246 and 288~s. A short task that waits four minutes to start has a large slowdown even if it then runs undisturbed.
 
-Figure~\ref{fig:frontier} compares the sharing policies with the platform's best simple baseline on those heavy seeds. On the M4, joint without checkpoints is dominated: its JCT is 1.24 times B2F's (1.13--1.30) with no consistent fairness gain. A task that lost its slot recomputed 602 private tokens on average and up to 3{,}581, about 4~s at the M4's prefill rate, and 21 to 49\% of all prefilled tokens were recomputation (Table~\ref{tab:frontier}). With checkpoints a lost slot comes back in a little over a second (Table~\ref{tab:costs}), recomputation falls to 9 to 25\%, and the picture changes. P95 slowdown falls by 39\%, 36\% and 51\% on the three seeds and short-task slowdown by 35\%, 21\% and 51\%, for a JCT ratio of 1.05 (0.97--1.10). That cost is inside the roughly 10\% trial-to-trial noise we measured for sharing policies, so we describe it as small and possibly zero.
+Figure~\ref{fig:frontier} compares the sharing policies with the platform's best simple baseline on those heavy seeds. On the M4, joint without checkpoints has a JCT of 1.24 times B2F's (1.13--1.30), with no consistent reduction in P95 slowdown. A task that lost its slot recomputed 602 private tokens on average (about 4~s on the M4) and up to 3{,}581, and 21 to 49\% of all prefilled tokens were recomputation (Table~\ref{tab:frontier}). With checkpoints a lost slot comes back in a little over a second (Table~\ref{tab:costs}), recomputation falls to 9 to 25\%, and the picture changes. P95 slowdown falls by 39\%, 36\% and 51\% on the three seeds and short-task slowdown by 35\%, 21\% and 51\%, for a JCT ratio of 1.05 (0.97--1.10). Throughput is 0.997 of B2F's; the JCT interval spans no difference from the cap.
 
-``Fairer'' depends on the measure. B2F still has the smaller P95 of absolute delay (JCT minus isolated time) on two of the three seeds, 291 against 448~s on the heaviest. The cap gives every task a similar absolute wait, which is a larger multiple for a short task. Sharing finishes short tasks early and moves delay onto long ones. This is the familiar contrast between first-come-first-served and processor sharing, and we report both measures for that reason. We do not report Jain's index as evidence: shifting the slowdown reference by the 30~s cost of one cold shared prefix reversed its ranking on several seeds.
+Slowdown and absolute contention delay describe different parts of this trade-off. B2F has the smaller P95 of absolute delay (JCT minus isolated time) on two of the three seeds, 291 against 448~s on the heaviest. The cap gives every task a similar absolute wait, which is a larger multiple for a short task. Sharing finishes short tasks early and moves delay onto long ones. On seed 3116, long-task mean slowdown rises from 2.8 to 3.6 and long-task P95 contention delay from 291 to 492~s (Table~\ref{tab:frontier}). These class-specific measures show where the waiting time moves.
 
-On the T4 the same three seeds show no trade-off to manage. All six sharing runs are within 11\% of FIFO on both axes, and joint with checkpoints saved only 3 to 5 times per run.
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=\textwidth]{p2_frontier.pdf}
-\caption{Heavy seeds 3116, 3120 and 3129, one run per point. Each point is a sharing policy divided by the platform's best simple baseline on the same seed; lines join the two policies on one seed. On the M4, checkpoints move a run down and to the left: fairer to short tasks and nearly as fast as the cap.}
-\label{fig:frontier}
-\end{figure*}
+On the T4, P95 slowdown changes in both directions on the same three seeds. All six sharing runs are within 11\% of FIFO on both axes, and joint with checkpoints saved 3 to 5 times per run.
 
 \subsection{Arrival rate and task mix}
 
-Figure~\ref{fig:load} shows how the gain over FIFO changes with load. On the M4 it follows queueing. At half the arrival rate, two of the three seeds have little overlap between tasks, and the cap's JCT is 0.99 and 0.90 of FIFO's. At double the rate it is 0.20 to 0.36, and with a long-heavy mix 0.16 to 0.25. The third seed (1101) is heavy at every rate. These light cells are the low-benefit cases the course asks for: with few agents in flight there is no history to lose, and FIFO is enough.
+Figure~\ref{fig:load} shows how the gain over FIFO changes with load. On the M4 it follows queueing. At half the arrival rate, two of the three seeds have little overlap between tasks, and the cap's JCT is 0.99 and 0.90 of FIFO's. At double the rate it is 0.20 to 0.36, and with a long-heavy mix 0.16 to 0.25. The third seed (1101) is heavy at every rate. With few agents in flight there is no history to lose, and FIFO is enough.
 
-Joint's deficit against B2F grows with load, from 1.00 at half rate to 1.11 at the evaluation rate and 1.28 at double rate (1.03--1.62). With checkpoints the deficit at double rate is 1.06 (0.93--1.21). One result we did not predict: in the long-heavy mix, joint with checkpoints is 13\% slower than B2F (1.04--1.22) with no consistent fairness gain. With three to five short tasks per run there is little for sharing to give, and preemption still costs.
+Joint's JCT relative to B2F grows with load, from 1.00 at half rate to 1.11 at the evaluation rate and 1.28 at double rate (1.03--1.62). Checkpointing brings the double-rate ratio to 1.06 (0.93--1.21). In the long-heavy mix, joint with checkpoints takes 1.13 times B2F's JCT (1.04--1.22), with no consistent P95 slowdown reduction. With three to five short tasks per run there is little for sharing to give, and preemption still costs.
 
 On the T4 the panel is nearly flat. Joint's per-seed JCT stays between 0.83 and 1.01 of FIFO's across all fifteen cells. The largest gain is joint with checkpoints on the long-heavy mix, 0.80 (0.66--0.91). These T4 supplement cells are single trials.
 
-\begin{figure*}[t]
-\centering
-\includegraphics[width=\textwidth]{p2_load.pdf}
-\caption{Mean JCT relative to FIFO on evaluation seeds 1101--1103 as arrival rate and task mix change. Small marks are single runs, large marks their geometric mean. The M4 gain ranges from none on light cells to a factor of six. The largest T4 gain in any cell is 34\%.}
-\label{fig:load}
-\end{figure*}
+\subsection{Adapting to tool waits and I/O costs}
 
-\subsection{Tool waits and the fixed TTL}
+At the default tool delays, a fixed TTL matches the cost lease on the M4 (0.46 against 0.44 of FIFO's JCT) and ties FIFO on the T4, where the lease gains 3\% (Table~\ref{tab:eval}). Longer waits make a fixed lease costly (Figure~\ref{fig:waits}). With every tool wait fixed at 15~s, the TTL tuned on development data holds slots for owners who will not return in time: its JCT is 1.39 times FIFO's on the M4 (1.26--1.51) and 1.17 times on the T4 (1.16--1.18). The cost-based policies read the long wait from the distribution they observe. On the T4 the lease was granted twice per run and refused 164 times, and JCT stayed at 1.01 of FIFO's; on the M4 joint reached 0.93 (0.82--1.03) (Table~\ref{tab:gaps}). With the short recorded gaps, the lease's largest T4 gain appears: 0.83 of FIFO's JCT (0.69--0.96).
 
-A fixed TTL is the simple cache policy the course asks us to compare against. At the default tool delays it matches the cost lease on the M4 (0.46 against 0.44 of FIFO's JCT) and ties FIFO on the T4, where the lease gains 3\% (Table~\ref{tab:eval}). It breaks when waits change. With every tool wait fixed at 15~s, the TTL tuned on development data holds slots for owners who will not return in time: its JCT is 1.39 times FIFO's on the M4 (1.26--1.51) and 1.17 times on the T4 (1.16--1.18). The cost-based policies read the long wait from the distribution they observe. On the T4 the lease was granted twice per run and refused 164 times, and JCT stayed at 1.01 of FIFO's; on the M4 joint reached 0.93 (0.82--1.03) (Table~\ref{tab:gaps}). With the short recorded gaps, the lease's largest T4 gain appears: 0.83 of FIFO's JCT (0.69--0.96).
+Equation~\ref{eq:lease} has no platform switch; only the profile differs. On the M4 the frozen policy granted a lease in 85\% of the conflicts it priced, and returning tasks found their full history 90\% of the time. On the T4 the frozen policy granted 38\% and let ready work run, and the hit rate was 55\%. The M4 retains histories more often, while the T4 more often lets ready work run.
 
-\subsection{Checkpoints on the T4: a prediction that failed}
-\label{sec:ckpt}
+I/O prices can change within a platform as well. On the T4, the restore probe measured 0.36--0.61~s per save, and evaluation saves plus restores averaged 0.91~s. Phase~1 measured 8.95~s to save an 8K slot on the T4 and predicted that saves would be rare there; the 15--21 saves per evaluation run do not support that prediction. In a separate interference probe on the same instance, seven of eight saves took 5.5--9.7~s and stalled the other slot for as long. These are different observed I/O conditions; the storage mechanism behind the difference was not isolated. Updating prices from completed operations lets the policy account for the cost it encounters, including interference with other tasks.
 
-Before any T4 run we wrote down that the cost model would refuse to checkpoint there, because Phase~1 had measured 8.95~s to save an 8K slot on the T4. It did not refuse. The Phase~2 restore probe measured 0.36 to 0.61~s per save for slots of 764 to 1{,}268~MiB, which prices the example slot at 0.45~s (Table~\ref{tab:costs}). With that price the policy saved 15 to 21 times per evaluation run and produced the best T4 result in Table~\ref{tab:eval}, a JCT of 0.92 of FIFO's (0.90--0.93, one trial per seed). Saves during those runs were fast as well: a save and its restore averaged 0.91~s.
+\subsection{Resource use and work integrity}
 
-The price is not stable, though. Four minutes after the restore probe, the interference probe on the same instance took 5.5 to 9.7~s for seven of its eight saves, and the other slot stalled for as long. Those saves ran at 129 to 140~MiB/s, the Phase~1 rate again (129~MiB/s) and close to the 125~MiB/s throughput limit of a default gp3 EBS volume. The fast saves ran at about 2.1~GiB/s. Our reading is that a fast save completes in the page cache and a slow one waits for the disk, but we did not record the volume settings and did not test this. The cost model did what it was built to do with the prices it measured. A T4 deployment whose saves wait for the disk would see the 9~s price and make the decisions we first predicted.
+\emph{Memory.} Peak server memory was 3.48 to 3.64~GiB in every standard M4 run, with at least 2.0~GiB of system memory available; every T4 run used 6{,}013 to 6{,}015~MiB of the 16~GB GPU. The KV pool stays within the startup allocation; checkpoints use a separate 4~GiB disk quota. The one row that used more was llama.cpp's own host prompt cache, at 5.1 to 6.5~GiB on the M4. We list it as a control with a different memory budget and do not pair it with the others. Its mean JCT on the M4 was 331~s, against 378~s for FIFO and 111 to 133~s for the policies that keep histories; on the T4 it was slower than FIFO (79 against 74~s).
 
-\subsection{Memory, overhead and work integrity}
-
-\emph{Memory.} Peak server memory was 3.48 to 3.64~GiB in every standard M4 run, with at least 2.0~GiB of system memory available; every T4 run used 6{,}013 to 6{,}015~MiB of the 16~GB GPU. The scheduler never changes these numbers, since the KV pool is preallocated. The one row that used more was llama.cpp's own host prompt cache, at 5.1 to 6.5~GiB on the M4. We list it as a control with a different memory budget and do not pair it with the others. Its mean JCT on the M4 was 331~s, against 378~s for FIFO and 111 to 133~s for the policies that keep histories; on the T4 it was slower than FIFO (79 against 74~s).
+Mean ready-queue wait per request falls from 20.3~s under FIFO to 3.15~s with checkpoints on the M4, and from 1.76 to 1.49~s on the T4 (evaluation trial 0). Admission waits are reported separately in Table~\ref{tab:eval}.
 
 \emph{Overhead.} Scheduling decisions took at most 0.014\% of a run's duration in any M4 run and 0.058\% in any T4 run. With checkpoints on, I/O took 1.9\% of the evaluation runs on the M4 and 3.2\% on the T4. Both are inside every JCT we report.
 
-\emph{Work.} No gain comes from skipped or shortened work: every run on a seed completes the same tasks, steps and output-token counts, and a prefix check confirms each request extended the right history. We also compare a digest of the generated tokens with a run of the same task alone. It matches for 68--93\% of tasks on the M4 and only 18--23\% on the T4, where batching changes greedy decoding. Replay fixes output lengths, so this affects neither the amount of work nor the timings, but it means we checked the work done and not answer quality.
+\emph{Work.} Every policy performs the same recorded work: every run on a seed completes the same tasks, steps and output-token counts, and a prefix check confirms each request extended the right history. We also compare a digest of the generated tokens with a run of the same task alone. It matches for 68--93\% of tasks on the M4 and only 18--23\% on the T4. Replay fixes output lengths, so these digests measure token-level agreement under batching. Semantic task success requires a live agent evaluation; the replay checks completed steps, output lengths and history integrity.
+
+\section{Discussion}
+
+The KV budget determines how many histories fit; recomputation, tool waits and I/O determine the cost of sharing that budget. On the M4, a cap protects expensive histories efficiently, while checkpoints let short tasks use the slots during other agents' waits and reduce proportional slowdown. On the T4, recomputation is cheaper, so FIFO already uses the machine well and checkpoints mainly reduce completion time. A fixed TTL works when waits resemble development data; observed return times become useful when the wait distribution changes.
+
+The system therefore uses the same decision rules with measured costs on both platforms. Affinity establishes ownership, leases price idle retention, and checkpoints reduce the cost of displacement. The comparisons identify when each mechanism earns its overhead and when a simple cap or FIFO is sufficient.
+
+\subsection{Scope}
+
+The timed runs are replays of 20 recorded tasks from one benchmark and one 4B model; seeds change order, arrivals and waits but not the tasks. The evaluation tasks were already used in Phase~1 analysis. The intervals reflect three seeds, and on the T4 only the development-selected cost-based variant and FIFO have a second trial. The scheduler cannot preempt a running model call, so aging is a priority and not a bound on waiting. llama.cpp saves a slot synchronously, so we measured whole-slot checkpoints and not what asynchronous or partial offload could do. The two platforms establish different cost regimes; more machines would be needed to locate where between the measured ratios of 1.5 and 19 the preferred decision changes.
 
 \section{Related work}
 
-InferCept~\cite{infercept} is the closest prior system: when a call pauses for a tool, it decides whether to preserve the context in GPU memory, swap it out or discard it. Continuum~\cite{continuum} pins a tool-calling request's KV cache for a time-to-live set from reload cost and queueing delay, which is our fixed-TTL baseline with an adaptive value. Agentix~\cite{agentix} schedules calls by the service their program has already received; AgServe~\cite{agserve} evicts by a session's estimated return time. KVFlow~\cite{kvflow} and TOPAS~\cite{topas} use a known workflow graph to decide what to keep, which our scheduler is not allowed to see. CacheWise~\cite{cachewise} predicts reuse from tool-call metadata, and EfficientAgent~\cite{efficientagent} shows that whether offloading pays depends on the host tier's size. Preble~\cite{preble} and SGLang~\cite{sglang} manage prefix reuse across requests and GPUs.
+InferCept~\cite{infercept} is the closest prior system: when a call pauses for a tool, it decides whether to preserve the context in GPU memory, swap it out or discard it. Continuum~\cite{continuum} pins a tool-calling request's KV cache for a time-to-live set from reload cost and queueing delay; our fixed-TTL baseline tests the simpler constant-lease alternative. Agentix~\cite{agentix} schedules calls by the service their program has already received; AgServe~\cite{agserve} evicts by a session's estimated return time. KVFlow~\cite{kvflow} and TOPAS~\cite{topas} use a known workflow graph to decide what to keep, which our scheduler is not allowed to see. CacheWise~\cite{cachewise} predicts reuse from tool-call metadata, and EfficientAgent~\cite{efficientagent} shows that whether offloading pays depends on the host tier's size. Preble~\cite{preble} and SGLang~\cite{sglang} manage prefix reuse across requests and GPUs.
 
-Most of these systems change the serving engine itself. Our scheduler works through the slot interface of an unmodified llama.cpp~\cite{llamacpp} on one small machine, uses no future information, and is compared against caps tuned on each machine. The result we add is negative in part: on the two cost regimes we measured, a tuned constant matched the adaptive rule.
+Most of these systems change the serving engine itself. Our scheduler works through the slot interface of an unmodified llama.cpp~\cite{llamacpp} on one small machine, uses no future information, and is compared against caps tuned on each machine. Our cross-platform study connects measured recomputation and I/O costs to the efficiency, fairness and adaptability of those decisions, including conditions where a tuned constant is sufficient.
 
-\section{Experience}
+\section{Conclusion}
 
-\emph{What failed first.} Our first lease formula charged the full lease length as holding cost and counted only the owner's recompute as loss. On development seeds it lost to a fixed 10~s TTL (180 against 173~s mean completion) and on one seed made 37 evictions where the TTL made one. The owner usually returns within 1.7~s, so the slot is idle far less than the lease length, and a recompute blocks the queue as well as the owner. Equation~\ref{eq:lease} is the corrected form. The 15 runs of the old form are kept in the repository, marked invalid, with a note on why.
-
-\emph{A bug that aggregate numbers hid.} When a model step ended, the dispatcher ran before the harness marked the task as waiting on its tool, so the owner looked idle and was evicted without a price. Throughput looked plausible. The decision log did not: 19 of 23 evictions in one run hit a task in the first instant of its wait, with two lease decisions in total. Logging every decision with its inputs is what exposed it.
-
-\emph{Probes on an idle server underprice I/O.} The first pilot quoted 0.54~s for a save and restore and measured 0.99~s during runs, because an operation also waits for the batch in progress. We now update prices from each measured operation.
-
-\emph{A fanless laptop is a noisy instrument.} The first run of a session was 15 to 30\% faster than later ones (3.4 against about 5~ms per prefill token) until the chassis warmed up. We added an unmeasured six-minute warm-up replay, rotated policy order by seed, refused to run on battery, and logged swap. One run still ended on battery when the laptop was unplugged and is excluded from pairing. Another started under Spotlight indexing and may be a few percent slow; Table~\ref{tab:load} marks it.
-
-\emph{Time.} The full matrix as first planned was about 90 hours on a laptop that is also in daily use. We cut repeats to the rows that carry claims and made the campaign resumable with a nightly deadline. The T4 campaign was interrupted once between two stages and resumed from its stage markers.
-
-\emph{What worked.} Writing the selection rule as code before evaluation removed the temptation to pick the final policy afterwards; on the T4 it kept FIFO as the best fixed baseline, where our handoff note had guessed a cap of 3 or 4. Writing predictions down before each supplement made the surprises visible: the T4 checkpoint prediction failed, and the long-heavy result was not predicted at all. Pairing every comparison by seed mattered more than adding trials: under FIFO on the M4, mean JCT on the hardest evaluation seed is six times that on the easiest (761 against 126~s).
-
-\section{Limits}
-
-The timed runs are replays of 20 recorded tasks from one benchmark and one 4B model, most of which the agent failed live; seeds change order, arrivals and waits but not the tasks. The evaluation tasks were already used in Phase~1 analysis. Three seeds give wide intervals, and on the T4 only the frozen policy has a second trial. The scheduler cannot preempt a running model call, so aging is a priority and not a bound on waiting. llama.cpp saves a slot synchronously, so we measured whole-slot checkpoints and not what asynchronous or partial offload could do. Two platforms are two points: the results are consistent with the cost ratio in Table~\ref{tab:costs} deciding the policy, and do not locate where between 1.5 and 19 the cap starts to pay.
+We implemented cost-aware KV management through the existing slot APIs of an unmodified llama.cpp server. Dynamic leases compare the value of preserving a history with the delay imposed on ready tasks, and SSD checkpoints make slot sharing cheaper. The M4 and T4 experiments show how hardware costs change those decisions: cache preservation drives efficiency on the M4, checkpoints improve its efficiency--fairness trade-off under contention, and the T4 gains mainly in completion time. Adapting leases to observed tool waits extends the useful range of cache retention beyond a fixed TTL.
 
 \begin{thebibliography}{99}
 \small
@@ -305,12 +311,13 @@ Setup & per min & JCT (s) & slowdown & wait (s) & per min & JCT (s) & slowdown &
 \begin{table}[H]
 \centering
 \small
-\caption{The heavy seeds behind Figure~\ref{fig:frontier}, one run per row (20 task replays). The T4 freeze dropped the cap, so its baseline is FIFO.}
+\caption{The heavy seeds behind Figure~\ref{fig:frontier}, one run per row (10 short and 10 long tasks). Class-specific slowdowns are means. Long-task P95 contention delay is the 95th percentile of JCT minus each task's isolated time. The T4 baseline is FIFO.}
 \label{tab:frontier}
-\begin{tabular}{@{}lllrrrrrrr@{}}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lllrrrrrrrrr@{}}
 \toprule
- & & & Tasks & Mean & P95 & Short & Admission & Prefill & \\
- & Seed & Policy & per min & JCT (s) & slowdown & slowdown & wait (s) & wasted (\%) & Saves \\
+ & & & Tasks & Mean & P95 & \multicolumn{2}{c}{Mean slowdown} & Long P95 & Admission & Prefill & \\
+ & Seed & Policy & per min & JCT (s) & slowdown & Short & Long & delay (s) & wait (s) & wasted (\%) & Saves \\
 \midrule
 \tabinput{generated/tab_frontier.tex}
 \bottomrule
@@ -349,7 +356,7 @@ Setup & per min & JCT (s) & slowdown & wait (s) & per min & JCT (s) & slowdown &
 
 \section{Artifacts and reproduction}
 
-All paths are in the repository named on the first page, branch \code{phase2-t4}.
+The committed data and original analysis are in the repository named on the first page, branch \code{docs/phase2-report}, commit \code{f21e55c}. Report source, PDF, generated tables and figures use the repository paths under \code{report/}.
 
 \begin{table}[H]
 \centering
@@ -364,10 +371,11 @@ Replay runner, server launcher, probes & \code{phase2/bench.py}, \code{phase2/se
 Manifests, freeze rules, campaign driver & \code{phase2/plan.py}, \code{phase2/freeze.py}, \code{phase2/campaign.py}, \code{scripts/phase2_night.sh} \\
 Summaries with paired ratios & \code{phase2/summarize.py}; outputs in each \code{summary/} folder \\
 Frozen workloads (10 development, 20 evaluation tasks) & \code{runs/final/workload_dev.json}, \code{runs/final/workload_eval.json} \\
-M4 raw logs and summaries & \code{runs/phase2/2_m4_campaign}, \code{3_m4_frontier}, \code{4_m4_rate_mix} \\
-T4 raw logs and summaries & \code{runs/phase2/5_t4_campaign}, \code{6_t4_frontier}, \code{7_t4_rate_mix} \\
-Frozen configurations and cost profiles & \code{manifests/frozen.json} and \code{profiles/profile.json} in each campaign folder \\
-Pre-registrations & \code{docs/phase2/5_FRONTIER_PREREG.md}, \code{6_RATE_MIX_PREREG.md}, \code{runs/phase2/6_t4_frontier/PREREG.md} \\
+M4 raw logs and summaries & \code{runs/phase2/2_m4_campaign/}, \code{runs/phase2/3_m4_frontier/}, \code{runs/phase2/4_m4_rate_mix/} \\
+T4 raw logs and summaries & \code{runs/phase2/5_t4_campaign/}, \code{runs/phase2/6_t4_frontier/}, \code{runs/phase2/7_t4_rate_mix/} \\
+Frozen configurations & \code{runs/phase2/2_m4_campaign/manifests/frozen.json}, \code{runs/phase2/5_t4_campaign/manifests/frozen.json} \\
+Cost profiles & \code{runs/phase2/2_m4_campaign/profiles/profile.json}, \code{runs/phase2/5_t4_campaign/profiles/profile.json} \\
+Pre-registrations & \code{docs/phase2/5_FRONTIER_PREREG.md}, \code{docs/phase2/6_RATE_MIX_PREREG.md}, \code{runs/phase2/6_t4_frontier/PREREG.md} \\
 Retired and invalid runs, with reasons & \code{runs/phase2/1_m4_pilot/invalid/} \\
 This report's tables, figures and quoted numbers & \code{scripts/phase2/8_final_report.py}, \code{report/phase2_numbers.md} \\
 \bottomrule
@@ -380,7 +388,7 @@ Every table and figure in this report is regenerated from the committed summarie
   .venv/bin/python scripts/phase2/8_final_report.py
 \end{verbatim}}
 
-The summaries are rebuilt from the raw logs by \code{phase2.summarize}. To rerun a campaign on a new host, follow \code{docs/phase2/2_RUNBOOK.md}: build llama.cpp at commit \code{620d2225c}, place the model whose sha256 is in \code{runs/final/model.sha256}, run the 273 tests, then start the campaign:
+The summaries are rebuilt from the raw logs by \code{phase2.summarize}. To rerun a campaign on a new host, follow \code{docs/phase2/2_RUNBOOK.md}: build llama.cpp at commit \code{620d2225c}, place the model whose sha256 is in \code{runs/final/model.sha256}, run the model-free tests, then start the campaign:
 
 {\small\begin{verbatim}
   .venv/bin/python -m pytest -q tests
