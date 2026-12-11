@@ -8,7 +8,7 @@ phase2/, so it cannot disturb the campaign lock.
 
 Writes:
     report/generated/*.tex       table bodies that phase2.tex \\input{}s
-    report/figures/p2_*.pdf      the three figures
+    report/figures/p2_*.pdf      the four figures
     report/phase2_numbers.md     every number the prose quotes, with its source
 """
 
@@ -160,7 +160,7 @@ def dev_table() -> None:
 
 # ------------------------------------------------------------- main eval table
 
-EVAL_COLUMNS = ['jobs_per_min', 'jct_mean_s', 'p95_s', 'slowdown_p95', 'slowdown_short_mean', 'slowdown_long_mean',
+EVAL_COLUMNS = ['jobs_per_min', 'jct_mean_s', 'p50_s', 'p95_s', 'slowdown_p95', 'slowdown_short_mean', 'slowdown_long_mean',
                 'full_history_hit_rate', 'wasted_prefill_fraction', 'max_admission_wait_s', 'evictions', 'saves',
                 'decision_cpu_s', 'io_s', 'makespan_s', 'peak_server_rss_gib', 'min_system_available_gib',
                 'swap_out_delta_mib', 'gpu_memory_used_mib', 'output_match_rate']
@@ -182,19 +182,19 @@ def eval_table() -> None:
         pairs = paired(platform['main'] + '/eval', 'paired_t0.csv')
         rate = platform['base_arrival'].replace('scaled:', '')
         offered = f"{rate} task per minute offered" if rate == '1' else f"{rate} tasks per minute offered"
-        lines.append(f"\\multicolumn{{9}}{{l}}{{\\emph{{{name}, {offered}}}}} \\\\")
+        lines.append(f"\\multicolumn{{10}}{{l}}{{\\emph{{{name}, {offered}}}}} \\\\")
         for label, text in rows_for[name]:
             row = t0.loc[label]
             versus = '1' if label == FIFO else ci(ratio(pairs, label, FIFO))
             wait = f"{row['max_admission_wait_s']:.0f}"
             lines.append(' & '.join([
-                text, f"{row['jobs_per_min']:.2f}", f"{row['jct_mean_s']:.0f}", versus, f"{row['p95_s']:.0f}",
+                text, f"{row['jobs_per_min']:.2f}", f"{row['jct_mean_s']:.0f}", f"{row['p50_s']:.0f}", f"{row['p95_s']:.0f}", versus,
                 f"{row['slowdown_p95']:.1f}", f"{row['slowdown_short_mean']:.1f} / {row['slowdown_long_mean']:.1f}",
                 f"{100 * row['wasted_prefill_fraction']:.0f}", wait]) + ' \\\\')
         if name == 'M4':
             lines.append('\\midrule')
         note(f'Eval T0, {name}', '; '.join(
-            f"{label}: {t0.loc[label, 'jobs_per_min']:.3f} tasks/min, JCT {t0.loc[label, 'jct_mean_s']:.1f} s, P95 {t0.loc[label, 'p95_s']:.0f} s, "
+            f"{label}: {t0.loc[label, 'jobs_per_min']:.3f} tasks/min, JCT {t0.loc[label, 'jct_mean_s']:.1f} s, P50 {t0.loc[label, 'p50_s']:.0f} s, P95 {t0.loc[label, 'p95_s']:.0f} s, "
             f"P95 slowdown {t0.loc[label, 'slowdown_p95']:.2f}, wasted prefill {t0.loc[label, 'wasted_prefill_fraction']:.2f}, "
             f"hit {t0.loc[label, 'full_history_hit_rate']:.2f}, evictions {t0.loc[label, 'evictions']:.0f}, saves {t0.loc[label, 'saves']:.1f}"
             for label, _ in rows_for[name]))
@@ -224,19 +224,40 @@ def eval_table() -> None:
 
 # ------------------------------------------------------ frontier (heavy seeds)
 
+def long_task_metrics(jobs: pd.DataFrame) -> pd.DataFrame:
+    """Compute per-run metrics from completed long tasks and their own references."""
+    required = {'run_id', 'task_class', 'status', 'slowdown', 'latency_s', 'isolated_s'}
+    missing = required.difference(jobs.columns)
+    if missing:
+        raise ValueError(f'Missing long-task metric columns: {sorted(missing)}')
+    tasks = jobs[(jobs['task_class'] == 'long') & (jobs['status'] == 'ok')].copy()
+    tasks['contention_delay_s'] = tasks['latency_s'] - tasks['isolated_s']
+    return tasks.groupby('run_id').agg(
+        count=('slowdown', 'size'),
+        slowdown_mean=('slowdown', 'mean'),
+        contention_p95_s=('contention_delay_s', lambda values: values.quantile(0.95)),
+    )
+
+
 def frontier() -> dict:
     points, lines = {}, []
     for platform, base, policies in ((M4, B2F, (B2F, JOINT, JC)), (T4, FIFO, (FIFO, JOINT, JC))):
         frame = runs(platform['frontier'])
+        jobs = pd.read_csv(RUNS / platform['frontier'] / 'summary' / 'jobs.csv')
+        long_tasks = long_task_metrics(jobs)
         name, points[platform['name']] = platform['name'], []
         text = {B2F: 'Cap $J{=}2$ + affinity', FIFO: 'FIFO', JOINT: 'Joint', JC: 'Joint + checkpoints'}
         for seed in sorted(frame['seed'].unique()):
             cell = frame[frame['seed'] == seed].set_index('policy_label')
             for policy in policies:
                 row = cell.loc[policy]
+                if row['run_id'] not in long_tasks.index:
+                    raise ValueError(f"No completed long tasks for {row['run_id']}")
+                long_row = long_tasks.loc[row['run_id']]
                 saves = '--' if policy != JC else f"{row['saves']:.0f}"
                 lines.append(' & '.join([name, str(seed), text[policy], f"{row['jobs_per_min']:.2f}", f"{row['jct_mean_s']:.0f}",
                                          f"{row['slowdown_p95']:.1f}", f"{row['slowdown_short_mean']:.1f}",
+                                         f"{long_row['slowdown_mean']:.1f}", f"{long_row['contention_p95_s']:.0f}",
                                          f"{row['max_admission_wait_s']:.0f}", f"{100 * row['wasted_prefill_fraction']:.0f}", saves]) + ' \\\\')
                 if policy != base:
                     points[name].append({'seed': int(seed), 'policy': policy,
@@ -250,6 +271,13 @@ def frontier() -> dict:
             f"S{p['seed']} {p['policy']}/{base}: JCT {p['jct']:.3f}, P95 slowdown {p['p95sd']:.3f}, short slowdown {p['short']:.3f}"
             for p in points[name]) + '. Pooled: ' + '; '.join(
             f"{r['policy_label']} vs {r['baseline']} JCT {ci(r)}" for _, r in pairs.iterrows()))
+        note(f'Long-task metrics, {name} heavy seeds',
+             f"Source: `runs/phase2/{platform['frontier']}/summary/jobs.csv`; "
+             'P95 is computed over each long task\'s JCT minus its own isolated time. ' + '; '.join(
+                 f"S{int(row['seed'])} {row['policy_label']}: n={int(long_tasks.loc[row['run_id'], 'count'])}, "
+                 f"mean slowdown {long_tasks.loc[row['run_id'], 'slowdown_mean']:.3f}, "
+                 f"P95 contention delay {long_tasks.loc[row['run_id'], 'contention_p95_s']:.3f} s"
+                 for _, row in frame.iterrows()))
     write('tab_frontier.tex', lines)
     return points
 
@@ -474,41 +502,79 @@ def figure_load(data: dict) -> None:
     plt.close(fig)
 
 
+def figure_waits() -> None:
+    fig, axes = plt.subplots(1, 2, figsize=(7, 2.05), sharey=True)
+    for ax, platform in zip(axes, (M4, T4)):
+        name = platform['name']
+        pairs = paired(platform['main'] + '/sensitivity', 'paired_t0.csv')
+        frame = runs(platform['main'] + '/sensitivity')
+        adaptive = JOINT if name == 'M4' else CACHE
+        policies = [(TTL, BLUE, 's', 'Fixed TTL'),
+                    (adaptive, AQUA, 'o', 'Joint' if name == 'M4' else 'Cost lease')]
+        if name == 'M4':
+            policies.insert(0, (B2F, ORANGE, 'D', 'Cap + affinity'))
+        ax.axhline(1, color=INK2, linewidth=0.8, linestyle=(0, (3, 2)))
+        for index, (policy, color, marker, label) in enumerate(policies):
+            for position, gap in enumerate(('recorded', 'fixed:15')):
+                row = ratio(pairs, policy, FIFO, gap_mode=gap)
+                if row is None:
+                    raise ValueError(f'Missing paired tool-wait result: {name}, {policy}, {gap}')
+                offset = (index - (len(policies) - 1) / 2) * 0.18
+                x = position + offset
+                value = row['jct_ratio']
+                ax.errorbar(x, value, yerr=[[value - row['jct_ratio_ci_low']],
+                                          [row['jct_ratio_ci_high'] - value]],
+                            color=color, marker=marker, markersize=5, capsize=2,
+                            linewidth=1, label=label if position == 0 else None, zorder=3)
+                cell = frame[(frame['policy_label'] == policy) & (frame['gap_mode'] == gap)]
+                fifo = frame[(frame['policy_label'] == FIFO) & (frame['gap_mode'] == gap)]
+                ratios = (cell.set_index('seed')['jct_mean_s'] / fifo.set_index('seed')['jct_mean_s']).dropna()
+                ax.scatter([x] * len(ratios), ratios, marker=marker, s=10, color=color, alpha=0.35, zorder=2)
+        ax.set_title(f"({'a' if name == 'M4' else 'b'}) {name}")
+        ax.set_xticks([0, 1], ['Recorded waits\n(median 0.96 s)', 'Fixed 15 s waits'])
+        ax.set_xlim(-0.4, 1.4)
+        ax.set_ylim(0.15, 1.62)
+        ax.grid(axis='x', visible=False)
+        ax.legend(loc='upper left', frameon=False, fontsize=7, handletextpad=0.3)
+        ax.text(1.38, 1.02, 'FIFO', ha='right', va='bottom', fontsize=7, color=INK2)
+    axes[0].set_ylabel('Mean JCT relative to FIFO\n(lower is faster)')
+    fig.tight_layout(pad=0.4, w_pad=1)
+    fig.savefig(FIG / 'p2_waits.pdf')
+    plt.close(fig)
+
+
 def figure_design() -> None:
-    fig, ax = plt.subplots(figsize=(3.4, 2.75))
-    ax.set_xlim(0, 100)
-    ax.set_ylim(0, 82)
+    fig, ax = plt.subplots(figsize=(3.4, 2.85))
+    ax.set(xlim=(0, 100), ylim=(0, 100))
     ax.axis('off')
-    small = 6.6
 
-    def box(x, y, w, h, text, fill='#ffffff', edge=INK2):
-        ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle='round,pad=0.3,rounding_size=1.4', linewidth=0.8, edgecolor=edge, facecolor=fill))
-        ax.text(x + w / 2, y + h / 2, text, ha='center', va='center', fontsize=small, color=INK, linespacing=1.2)
+    def box(x, y, w, h, text, color=INK2, fill='white'):
+        ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle='round,pad=0.3,rounding_size=1.4',
+                                       linewidth=0.8, edgecolor=color, facecolor=fill))
+        ax.text(x + w / 2, y + h / 2, text, ha='center', va='center', fontsize=6.8, linespacing=1.2)
 
-    def arrow(start, end, style='-|>'):
-        ax.add_patch(FancyArrowPatch(start, end, arrowstyle=style, mutation_scale=7, linewidth=0.8, color=INK2, shrinkA=0, shrinkB=0))
+    def arrow(start, end, color=INK2):
+        ax.add_patch(FancyArrowPatch(start, end, arrowstyle='-|>', mutation_scale=7,
+                                        linewidth=0.8, color=color))
 
-    def label(x, y, text, ha='left'):
-        ax.text(x, y, text, fontsize=6.2, color=INK2, ha=ha, va='center')
-
-    box(1, 67, 98, 13, 'Replay runner: agent tasks, each a chain of\nmodel call, tool wait, longer prompt', fill='#f4f4f4')
-    ax.add_patch(FancyBboxPatch((1, 22), 98, 37, boxstyle='round,pad=0.3,rounding_size=1.4', linewidth=0.8, edgecolor=INK2, facecolor='#ffffff'))
-    ax.text(3.5, 55.3, 'Scheduler (Python, outside llama-server)', fontsize=small, fontweight='bold', color=INK, va='center')
-    box(3.5, 38.5, 28.5, 13, 'New tasks:\nadmission\ncap J', fill='#e9f2fd', edge=BLUE)
-    box(35.75, 38.5, 28.5, 13, 'Continuations\nfirst, with\naging', fill='#e9f2fd', edge=BLUE)
-    box(68, 38.5, 28.5, 13, 'Cost model:\nprefill, save,\nrestore, waits', fill='#eeeafc', edge=VIOLET)
-    box(3.5, 24.5, 93, 10.5, 'Slot table: owner, known prefix, lease expiry.\nOn conflict: keep the slot, give way, or save first.', fill='#e6f8f4', edge=AQUA)
-    box(1, 1, 58, 13, 'llama-server, 2 slots,\n12,288 tokens of KV each', fill='#f4f4f4')
-    box(69, 1, 30, 13, 'SSD checkpoints,\n4 GiB budget', fill='#f4f4f4')
-    arrow((20, 66.4), (20, 59.6))
-    label(22.5, 63, 'arrivals')
-    arrow((80, 59.6), (80, 66.4))
-    label(77.5, 63, 'tool returns', ha='right')
-    arrow((30, 21.6), (30, 14.6))
-    label(32.5, 18.1, 'requests pinned with id_slot')
-    arrow((59.6, 7.5), (68.4, 7.5), style='<|-|>')
-    label(64, 11.5, 'save /', ha='center')
-    label(64, 3.6, 'restore', ha='center')
+    box(1, 84, 98, 14, 'Agent tasks: model call, tool wait, longer prompt', fill='#f4f4f4')
+    arrow((25, 84), (25, 75))
+    arrow((75, 84), (75, 75))
+    ax.text(27, 79, 'new tasks', fontsize=6.3, va='center')
+    ax.text(77, 79, 'tool returns', fontsize=6.3, va='center')
+    box(1, 30, 98, 44, '', fill='white')
+    ax.text(4, 70, 'Cost-aware scheduler', fontsize=7, fontweight='bold', va='center')
+    box(4, 49, 44, 15, 'Affinity + continuation-first\nqueue, with aging', BLUE, '#e9f2fd')
+    box(52, 49, 44, 15, 'Online costs: prefill,\nsave, restore, tool waits', VIOLET, '#eeeafc')
+    box(4, 33, 92, 12, 'Slot ownership + lease: keep / save / evict', AQUA, '#e6f8f4')
+    arrow((24, 30), (24, 15))
+    arrow((79, 30), (79, 15))
+    ax.text(26, 23, 'id_slot', fontsize=6.3, va='center')
+    ax.text(81, 23, 'save / restore', fontsize=6.3, va='center')
+    box(1, 1, 57, 13, 'llama-server, two KV slots\n12,288 tokens per slot', fill='#f4f4f4')
+    box(65, 1, 34, 13, 'SSD checkpoints\n4 GiB quota', fill='#f4f4f4')
+    arrow((45, 15), (45, 29), VIOLET)
+    ax.text(47, 23, 'timings', fontsize=6.3, va='center', color=VIOLET)
     fig.tight_layout(pad=0.1)
     fig.savefig(FIG / 'p2_design.pdf')
     plt.close(fig)
@@ -523,18 +589,25 @@ def main() -> None:
     mechanisms()
     dev_table()
     eval_table()
+    for platform in (M4, T4):
+        frame = runs(platform['main'] + '/eval')
+        table = seed_mean(frame[frame['trial'] == 0], ['mean_ready_wait_s'])
+        note(f"Mean ready-queue wait per request, {platform['name']} (trial 0)", '; '.join(
+            f"{policy}: {table.loc[policy, 'mean_ready_wait_s']:.3f} s" for policy in (FIFO, JC)))
     points = frontier()
     data = load()
     gaps()
     figure_design()
     figure_frontier(points)
     figure_load(data)
+    figure_waits()
     header = ['# Numbers quoted in report/phase2.tex', '',
               'Generated by `scripts/phase2/8_final_report.py` from the committed summaries. Paired ratios are',
               'the summarizer\'s own (`paired_*.csv`): trials averaged within a seed, seeds weighted equally,',
-              '95% interval from a seed-cluster bootstrap. JCT ratio below 1 favors the first policy.', '']
+              '95% interval from a seed-cluster bootstrap. JCT ratio below 1 favors the first policy.',
+              'P50 and P95 JCT columns average per-run quantiles; long-task contention delay is a per-run P95.', '']
     (ROOT / 'report' / 'phase2_numbers.md').write_text('\n'.join(header + NOTES) + '\n')
-    print(f'wrote {len(NOTES)} notes, 6 tables and 3 figures')
+    print(f'wrote {len(NOTES)} notes, 6 tables and 4 figures')
 
 
 if __name__ == '__main__':
